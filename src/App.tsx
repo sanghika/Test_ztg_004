@@ -137,6 +137,12 @@ const FOOTER_LINKS = [
   ["/terms", "Terms"],
 ] as const;
 
+const SECURITY_REPORTS = [
+  { name: "Qualys SSL Labs", grade: "A+", url: "https://www.ssllabs.com/ssltest/analyze.html?d=ziptogit.in" },
+  { name: "MDN HTTP Observatory", grade: "A+", url: "https://developer.mozilla.org/en-US/observatory/analyze?host=ziptogit.in" },
+  { name: "Security Headers", grade: "A", url: "https://securityheaders.com/?q=https%3A%2F%2Fziptogit.in%2F&followRedirects=on" },
+] as const;
+
 function Footer({ widthClass }: { widthClass: string }) {
   // Five links are ~390px wide, so on a phone they always wrap, and a plain
   // wrap leaves one link alone on the last row. On phones each link therefore
@@ -155,6 +161,18 @@ function Footer({ widthClass }: { widthClass: string }) {
           </Fragment>
         ))}
       </nav>
+      <div className="mb-4 mt-2 text-sm text-muted">
+        <p>Security checks for ziptogit.in · <time dateTime="2026-12-02">Dec 2, 2026</time></p>
+        <ul className="mt-2 flex flex-wrap justify-center gap-2">
+          {SECURITY_REPORTS.map(({ name, grade, url }) => (
+            <li key={name}>
+              <a href={url} className={`${NAV_LINK} gap-2 rounded-control border border-edge-subtle px-3`}>
+                {name} <span aria-hidden="true">·</span> <strong>{grade}</strong>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
       {/* The year is the one thing that can differ between the prerendered HTML
           (built once) and the browser (today). suppressHydrationWarning stops
           that from discarding the server HTML on, say, January 1st. */}
