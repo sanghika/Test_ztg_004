@@ -290,7 +290,7 @@ export default function ZipUploader() {
     <>
       <h1 className={`${T.h1} text-ink dark:text-white mb-2`}>{HOME_HEADING}</h1>
       <p className={`${T.prose} text-muted max-w-copy mb-8`}>
-        Commit the files inside a ZIP from your phone or computer. Create a repository or update an existing one without installing Git.
+        ZiptoGit commits the files inside a ZIP to GitHub from your phone or computer. Create a repository, update an existing one, or browse and delete selected files from your browser.
       </p>
       <div className="w-full flex flex-col [&>button]:w-full lg:w-auto lg:block lg:[&>button]:w-auto">{connectButton}</div>
       <nav aria-label="GitHub guides" className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm">

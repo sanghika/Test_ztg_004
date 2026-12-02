@@ -66,7 +66,12 @@ describe("renderPage", () => {
     const json = html.match(/<script id="website-schema" type="application\/ld\+json">(.*?)<\/script>/)?.[1];
     expect(JSON.parse(json ?? "null")).toMatchObject({
       "@type": "WebSite", name: "ZiptoGit", url: ORIGIN + "/",
-      mainEntity: { "@type": "WebApplication", sameAs: "https://github.com/sanghika/Test_ztg_004" },
+      "@id": ORIGIN + "/#website",
+      mainEntity: {
+        "@type": "WebApplication",
+        "@id": ORIGIN + "/#app",
+        subjectOf: { "@type": "SoftwareSourceCode", codeRepository: "https://github.com/sanghika/Test_ztg_004" },
+      },
     });
   });
 
