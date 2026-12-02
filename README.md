@@ -3,7 +3,7 @@
 </div>
 
 # ZiptoGit
-
+See the [contribution guide](CONTRIBUTING.md) for how to report issues and submit changes.
 [![CI](https://github.com/sanghika/Test_ztg_004/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sanghika/Test_ztg_004/actions/workflows/ci.yml)
 
 For private vulnerability reports, see the [security policy](SECURITY.md).
