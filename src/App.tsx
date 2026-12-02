@@ -2,7 +2,7 @@ import { Component, useState, useEffect, useLayoutEffect, useRef, useCallback, F
 import { BrowserRouter, Routes, Route, Link, useLocation, useNavigationType } from "react-router-dom";
 import { trackPageView } from "./lib/analytics";
 import { findPublicPage, NOT_FOUND_PAGE, SITE_ORIGIN } from "./routes";
-import { WEBSITE_SCHEMA_ID, websiteStructuredData } from "./siteStructuredData.mjs";
+import { SOURCE_REPO_URL, WEBSITE_SCHEMA_ID, websiteStructuredData } from "./siteStructuredData.mjs";
 import { MAX_TOTAL_UPLOAD_BYTES, SECRET_SCAN_NOTE } from "./lib/uploadLimits";
 import { Github, Sun, Moon, Menu, X } from "lucide-react";
 import { CARD_EDGE, CTRL, StepBadge, T } from "./components/ui";
@@ -429,6 +429,7 @@ function ContactPage() {
           <span className={`${T.eyebrow} text-muted`}>Support email</span>
           <a href="mailto:support@ziptogit.in" className="inline-flex items-center min-h-11 text-lg font-medium text-ink dark:text-white hover:underline">support@ziptogit.in</a>
         </div>
+        <p className="mt-6">ZiptoGit is a browser application by Dipesh Nalawade. Review how it handles your files in the <a href={SOURCE_REPO_URL} className="underline">ZiptoGit source repository on GitHub</a>.</p>
       </div>
     </PageLayout>
   );
@@ -439,7 +440,7 @@ const uploadLimitMiB = MAX_TOTAL_UPLOAD_BYTES / (1024 * 1024);
 const HOW_IT_WORKS_STEPS = [
   {
     title: "Connect GitHub",
-    body: "Sign in with your GitHub account. Your browser keeps the access token in an HttpOnly cookie for the server to use when making GitHub API requests.",
+    body: "Choose Connect GitHub and authorize access. In Push files, select a repository you can write to. To start a new project, choose + Create new repository, enter a name, select Public or Private, and choose Create repository.",
   },
   {
     title: "Add a ZIP or folder",
@@ -447,7 +448,7 @@ const HOW_IT_WORKS_STEPS = [
   },
   {
     title: "Commit files to GitHub",
-    body: "Choose a repository and review your files before pushing. ZiptoGit creates one commit for the upload. If the repository has never had a commit, ZiptoGit initializes it with a separate commit first.",
+    body: "Check the selected repository and file count, then choose Push files. Choose View on GitHub after the upload finishes. ZiptoGit creates one commit for the upload. If the repository has never had a commit, ZiptoGit initializes it with a separate commit first.",
   },
 ];
 
@@ -468,7 +469,52 @@ function HowItWorksPage() {
             </li>
           ))}
         </ol>
+        <h2 className={`${T.h2} mt-8 mb-2`}>Where do the files in my ZIP go?</h2>
+        <p>Suppose an AI Studio export contains <code>project/package.json</code> and <code>project/src/App.tsx</code>. Since both share the same outer folder, ZiptoGit removes that wrapper. The commit contains <code>package.json</code> at the repository root and <code>src/App.tsx</code> inside <code>src</code>.</p>
+        <h2 className={`${T.h2} mt-6 mb-2`}>Updating an existing project</h2>
+        <p>ZiptoGit commits to the default branch. Uploaded files update matching paths, and new paths are added. Files missing from the ZIP stay in the repository. To remove obsolete files in a separate commit, <Link to="/delete-multiple-files-on-github" className="underline">select them in Manage files</Link>.</p>
+        <p className="mt-6"><Link to="/upload-to-github-from-phone" className="underline">Follow the phone upload guide</Link> or <Link to="/" className="underline">open ZiptoGit</Link>.</p>
       </div>
+    </PageLayout>
+  );
+}
+
+function PhoneUploadPage() {
+  return (
+    <PageLayout>
+      <article className={`w-full max-w-content ${CARD_EDGE} p-6 sm:p-12 ${T.prose}`}>
+        <h1 className={`${T.h1} text-ink dark:text-white mb-4`}>Upload a ZIP to GitHub from your phone</h1>
+        <p>Save your project ZIP to your phone first. You can upload it from an Android or iPhone browser using your GitHub account, without a terminal or a desktop computer.</p>
+        <ol className="my-6 list-decimal space-y-3 pl-6">
+          <li><Link to="/" className="underline">Open ZiptoGit</Link>, tap <strong>Connect GitHub</strong>, and authorize the app.</li>
+          <li>Under <strong>Push files</strong>, select a repository. For a new project, tap <strong>+ Create new repository</strong>, enter its name, pick Public or Private, and tap <strong>Create repository</strong>.</li>
+          <li>Tap <strong>Choose ZIP file</strong>. Use your phone’s file picker to open the archive from Downloads or wherever you saved it. Wait for the extracted file count to appear.</li>
+          <li>Check the destination and tap <strong>Push files</strong>. Review any scan warning before continuing. When the upload finishes, tap <strong>View on GitHub</strong> to see the files on the default branch.</li>
+        </ol>
+        <h2 className={`${T.h2} mb-2`}>If your project is a folder</h2>
+        <p>Compress the folder into a ZIP before choosing it on your phone. Desktop browsers also offer a folder picker. The extracted files must fit within the {uploadLimitMiB} MiB total limit.</p>
+        <p className="mt-4"><Link to="/how-it-works" className="underline">See how ZIP paths and updates work</Link>, including an example from an AI Studio export.</p>
+      </article>
+    </PageLayout>
+  );
+}
+
+function ManageFilesGuide() {
+  return (
+    <PageLayout>
+      <article className={`w-full max-w-content ${CARD_EDGE} p-6 sm:p-12 ${T.prose}`}>
+        <h1 className={`${T.h1} text-ink dark:text-white mb-4`}>Delete multiple files and folders on GitHub</h1>
+        <p>Use ZiptoGit to browse the default branch and remove selected paths in one commit. For example, you can delete an old build folder and an obsolete file under docs in the same operation.</p>
+        <ol className="my-6 list-decimal space-y-3 pl-6">
+          <li><Link to="/" className="underline">Connect GitHub in ZiptoGit</Link>, open <strong>Manage files</strong>, and choose the repository. You need permission to write to its default branch.</li>
+          <li>Expand folders in the file tree and tick the items to remove. Selecting a folder includes its contents. You can select files in different folders.</li>
+          <li>Review the repository and checked paths before pressing <strong>Delete selected</strong>. The button shows the number of selected items. A successful deletion adds a commit to the default branch. Earlier commits retain their copies of the files.</li>
+        </ol>
+        <h2 className={`${T.h2} mb-2`}>Delete an entire repository</h2>
+        <p>For whole-repository deletion, open <strong>Danger zone</strong> under Manage files. Choose <strong>Authorize repository deletion</strong> if prompted. GitHub requires separate authorization and your account must have permission to delete the repository.</p>
+        <p className="mt-3">Choose <strong>Delete repository…</strong>, type the full <code>owner/repository</code> shown on screen, and check it before choosing <strong>Delete forever</strong>. This removes the repository itself from GitHub.</p>
+        <p className="mt-6"><Link to="/faq" className="underline">Read about GitHub permissions</Link> or <Link to="/how-it-works" className="underline">learn how to update files from a ZIP</Link>.</p>
+      </article>
     </PageLayout>
   );
 }
@@ -519,6 +565,8 @@ export function AppRoutes({ Uploader }: { Uploader: ComponentType }) {
     <Routes>
       <Route path="/" element={<HomeLayout Uploader={Uploader} />} />
       <Route path="/how-it-works" element={<HowItWorksPage />} />
+      <Route path="/upload-to-github-from-phone" element={<PhoneUploadPage />} />
+      <Route path="/delete-multiple-files-on-github" element={<ManageFilesGuide />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/terms" element={<TermsPage />} />
       <Route path="/faq" element={<FAQPage />} />

@@ -4,7 +4,7 @@
 
 # ZiptoGit
 
-Push ZIP archives directly to GitHub repositories without Git CLI.
+[ZiptoGit](https://ziptogit.in/) is a browser tool by Dipesh Nalawade. Commit files from a ZIP on your phone or desktop, create public or private GitHub repositories, and delete selected files across folders in one commit.
 
 ## Features
 
