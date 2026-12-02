@@ -4,6 +4,10 @@
 
 # ZiptoGit
 
+[![CI](https://github.com/sanghika/Test_ztg_004/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sanghika/Test_ztg_004/actions/workflows/ci.yml)
+
+For private vulnerability reports, see the [security policy](SECURITY.md).
+
 [ZiptoGit](https://ziptogit.in/) is a browser tool by Dipesh Nalawade. Commit files from a ZIP on your phone or desktop, create public or private GitHub repositories, and delete selected files across folders in one commit.
 
 ## Features
