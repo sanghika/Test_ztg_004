@@ -66,3 +66,7 @@ To inspect event parameters in GA4 reports, register `metric_name`, `metric_rati
 https://ziptogit.in
 
 follow developer on Instagram - https://www.instagram.com/_dipesh_08
+
+## License
+
+ZiptoGit is available under the [MIT License](LICENSE).
