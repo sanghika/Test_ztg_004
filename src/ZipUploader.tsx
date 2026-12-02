@@ -290,9 +290,13 @@ export default function ZipUploader() {
     <>
       <h1 className={`${T.h1} text-ink dark:text-white mb-2`}>{HOME_HEADING}</h1>
       <p className={`${T.prose} text-muted max-w-copy mb-8`}>
-        Push the files inside a ZIP to a GitHub repository without installing Git. On desktop, you can also upload a project folder.
+        Commit the files inside a ZIP from your phone or computer. Create a repository or update an existing one without installing Git.
       </p>
       <div className="w-full flex flex-col [&>button]:w-full lg:w-auto lg:block lg:[&>button]:w-auto">{connectButton}</div>
+      <nav aria-label="GitHub guides" className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+        <Link to="/upload-to-github-from-phone" className="underline">Upload from a phone</Link>
+        <Link to="/delete-multiple-files-on-github" className="underline">Delete files in bulk</Link>
+      </nav>
       {errorMsg && <div className="w-full"><Alert variant="error" className="mt-3">{errorMsg}</Alert></div>}
       <p className="mt-6 flex items-start gap-2 text-sm text-muted max-w-copy">
         <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0 text-emerald-700 dark:text-emerald-400" />

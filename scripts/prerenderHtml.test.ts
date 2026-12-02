@@ -63,7 +63,11 @@ describe("renderPage", () => {
 
   it("declares the preferred site name on the homepage", () => {
     const html = renderPage(template, { path: "/" }, "<h1>Hero</h1>", ORIGIN);
-    expect(html).toContain('<script id="website-schema" type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"ZiptoGit","url":"https://ziptogit.in/"}</script>');
+    const json = html.match(/<script id="website-schema" type="application\/ld\+json">(.*?)<\/script>/)?.[1];
+    expect(JSON.parse(json ?? "null")).toMatchObject({
+      "@type": "WebSite", name: "ZiptoGit", url: ORIGIN + "/",
+      mainEntity: { "@type": "WebApplication", sameAs: "https://github.com/sanghika/Test_ztg_004" },
+    });
   });
 
   it("escapes quotes and angle brackets in attribute and title text", () => {
