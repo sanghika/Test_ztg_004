@@ -86,7 +86,7 @@ class PublicRoutes(unittest.TestCase):
         ))
         page.evaluate("window.startedOnFaq = true")
         with page.expect_response("**/assets/ZipUploader-*.js"):
-            page.get_by_role("link", name="ZiptoGit").click()
+            page.get_by_role("link", name="ZiptoGit", exact=True).click()
         heading = page.get_by_role("heading", name="Upload a ZIP file to GitHub")
         expect(heading).to_be_focused()
         expect(page.get_by_role("button", name="Connect GitHub")).to_be_visible()
@@ -131,7 +131,7 @@ class PublicRoutes(unittest.TestCase):
         chunk = "**/assets/ZipUploader-*.js"
         page.route(chunk, lambda route: route.abort())
         page.goto(f"{ORIGIN}/faq")
-        page.get_by_role("link", name="ZiptoGit").click()
+        page.get_by_role("link", name="ZiptoGit", exact=True).click()
         expect(page.get_by_role("heading", name="Couldn’t load the uploader")).to_be_visible()
         expect(page.get_by_role("navigation", name="Footer")).to_be_visible()
 

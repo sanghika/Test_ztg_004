@@ -439,12 +439,12 @@ const uploadLimitMiB = MAX_TOTAL_UPLOAD_BYTES / (1024 * 1024);
 
 const HOW_IT_WORKS_STEPS = [
   {
-    title: "Connect GitHub",
+    title: "Choose or create a public or private repository",
     body: "Choose Connect GitHub and authorize access. In Push files, select a repository you can write to. To start a new project, choose + Create new repository, enter a name, select Public or Private, and choose Create repository.",
   },
   {
     title: "Add a ZIP or folder",
-    body: `Choose a ZIP archive, including an AI Studio export, or select a project folder on desktop. ZiptoGit extracts ZIPs in your browser. The total file size limit is ${uploadLimitMiB} MiB after extraction. ${SECRET_SCAN_NOTE}`,
+    body: `Choose a ZIP archive, including an AI Studio export, or select a project folder on desktop. ZiptoGit extracts ZIPs in your browser. ${SECRET_SCAN_NOTE}`,
   },
   {
     title: "Commit files to GitHub",
@@ -457,6 +457,7 @@ function HowItWorksPage() {
     <PageLayout>
       <div className={`w-full max-w-content ${CARD_EDGE} p-6 sm:p-12 ${T.prose}`}>
         <h1 className={`${T.h1} text-ink dark:text-white mb-6`}>How to upload a ZIP to GitHub</h1>
+        <p className="mb-6">ZiptoGit extracts your project ZIP in the browser and commits the files to a GitHub repository you can write to. You can create a public or private repository during upload. The total limit is {uploadLimitMiB} MiB after extraction.</p>
         <ol className="space-y-6">
           {HOW_IT_WORKS_STEPS.map((step, i) => (
             <li key={step.title} className="flex gap-4">
@@ -484,7 +485,7 @@ function PhoneUploadPage() {
     <PageLayout>
       <article className={`w-full max-w-content ${CARD_EDGE} p-6 sm:p-12 ${T.prose}`}>
         <h1 className={`${T.h1} text-ink dark:text-white mb-4`}>Upload a ZIP to GitHub from your phone</h1>
-        <p>Save your project ZIP to your phone first. You can upload it from an Android or iPhone browser using your GitHub account, without a terminal or a desktop computer.</p>
+        <p>ZiptoGit lets you upload a project ZIP from an Android or iPhone browser and commit its files to GitHub. Save the ZIP on your phone first. The extracted files must fit within {uploadLimitMiB} MiB.</p>
         <ol className="my-6 list-decimal space-y-3 pl-6">
           <li><Link to="/" className="underline">Open ZiptoGit</Link>, tap <strong>Connect GitHub</strong>, and authorize the app.</li>
           <li>Under <strong>Push files</strong>, select a repository. For a new project, tap <strong>+ Create new repository</strong>, enter its name, pick Public or Private, and tap <strong>Create repository</strong>.</li>
@@ -492,7 +493,9 @@ function PhoneUploadPage() {
           <li>Check the destination and tap <strong>Push files</strong>. Review any scan warning before continuing. When the upload finishes, tap <strong>View on GitHub</strong> to see the files on the default branch.</li>
         </ol>
         <h2 className={`${T.h2} mb-2`}>If your project is a folder</h2>
-        <p>Compress the folder into a ZIP before choosing it on your phone. Desktop browsers also offer a folder picker. The extracted files must fit within the {uploadLimitMiB} MiB total limit.</p>
+        <p>Compress the folder into a ZIP before choosing it on your phone. Desktop browsers also offer a folder picker.</p>
+        <h2 className={`${T.h2} mt-6 mb-2`}>Check your first upload</h2>
+        <p>Try a small ZIP containing <code>demo/index.html</code> and <code>demo/styles/site.css</code>. After pushing, open the GitHub commit and look for <code>index.html</code> at the repository root and <code>styles/site.css</code> in the styles folder.</p>
         <p className="mt-4"><Link to="/how-it-works" className="underline">See how ZIP paths and updates work</Link>, including an example from an AI Studio export.</p>
       </article>
     </PageLayout>
@@ -504,13 +507,15 @@ function ManageFilesGuide() {
     <PageLayout>
       <article className={`w-full max-w-content ${CARD_EDGE} p-6 sm:p-12 ${T.prose}`}>
         <h1 className={`${T.h1} text-ink dark:text-white mb-4`}>Delete multiple files and folders on GitHub</h1>
-        <p>Use ZiptoGit to browse the default branch and remove selected paths in one commit. For example, you can delete an old build folder and an obsolete file under docs in the same operation.</p>
+        <p>Open Manage files in ZiptoGit and choose Delete selected to remove files across folders in one commit on the default branch. Earlier commits retain their copies of the deleted files.</p>
         <ol className="my-6 list-decimal space-y-3 pl-6">
           <li><Link to="/" className="underline">Connect GitHub in ZiptoGit</Link>, open <strong>Manage files</strong>, and choose the repository. You need permission to write to its default branch.</li>
           <li>Expand folders in the file tree and tick the items to remove. Selecting a folder includes its contents. You can select files in different folders.</li>
           <li>Review the repository and checked paths before pressing <strong>Delete selected</strong>. The button shows the number of selected items. A successful deletion adds a commit to the default branch. Earlier commits retain their copies of the files.</li>
         </ol>
-        <h2 className={`${T.h2} mb-2`}>Delete an entire repository</h2>
+        <h2 className={`${T.h2} mb-2`}>Example of deleting files across folders</h2>
+        <p className="mb-6">Select <code>dist</code> and <code>docs/old-setup.md</code> in the same repository. The resulting commit removes the files under <code>dist</code> and that one document. Other files under <code>docs</code> stay in place. You can check which paths were removed in the commit diff on GitHub.</p>
+        <h2 id="delete-repository" className={`${T.h2} mb-2`}>Delete an entire repository</h2>
         <p>For whole-repository deletion, open <strong>Danger zone</strong> under Manage files. Choose <strong>Authorize repository deletion</strong> if prompted. GitHub requires separate authorization and your account must have permission to delete the repository.</p>
         <p className="mt-3">Choose <strong>Delete repository…</strong>, type the full <code>owner/repository</code> shown on screen, and check it before choosing <strong>Delete forever</strong>. This removes the repository itself from GitHub.</p>
         <p className="mt-6"><Link to="/faq" className="underline">Read about GitHub permissions</Link> or <Link to="/how-it-works" className="underline">learn how to update files from a ZIP</Link>.</p>
@@ -523,7 +528,8 @@ function FAQPage() {
   const faqs = [
     { q: "How are my files and GitHub token handled?", a: `ZiptoGit extracts your ZIP in your browser. ${SECRET_SCAN_NOTE} The server sends your files to GitHub using the access token from your browser’s HttpOnly session cookie.` },
     { q: "What can I upload?", a: `You can upload a ZIP archive or select a project folder on desktop. The total limit for files is ${uploadLimitMiB} MiB after ZIP extraction.` },
-    { q: "Which GitHub permissions does ZiptoGit request?", a: "ZiptoGit requests the repo permission to read and push files in repositories you can access, including private repositories. If you authorize repository deletion, ZiptoGit asks GitHub for the separate delete_repo permission. You must still confirm the repository name before deleting it." },
+    { q: "Which GitHub permissions does ZiptoGit request?", a: "ZiptoGit requests the repo permission to read and push files in repositories you can access, including private repositories. If you authorize repository deletion, ZiptoGit asks GitHub for the separate delete_repo permission. You must still confirm the repository name before deleting it.", after: <a href="/delete-multiple-files-on-github#delete-repository" className="underline">See the repository deletion steps.</a> },
+    { q: "How do I disconnect ZiptoGit from GitHub?", a: "Choose Disconnect in ZiptoGit. On success, the server revokes the GitHub token and clears the session cookie.", after: <>See <a href="https://docs.github.com/en/apps/oauth-apps/using-oauth-apps/reviewing-your-authorized-oauth-apps" className="underline">GitHub’s guide to reviewing authorized OAuth apps</a> or <a href={SOURCE_REPO_URL + "/blob/main/server.ts"} className="underline">ZiptoGit’s session and upload code</a>.</> },
     { q: "What does ZiptoGit cost?", a: "It is currently completely free to use." },
     { q: "Can I use it for private repositories?", a: "Yes. You can upload files to a private repository if your GitHub account has permission to commit to it." }
   ];
@@ -536,7 +542,7 @@ function FAQPage() {
           {faqs.map((faq, i) => (
             <div key={i} className="p-6 border border-edge rounded-panel bg-tint-1">
               <h2 className={`${T.h2} mb-2`}>{faq.q}</h2>
-              <p>{faq.a}</p>
+              <p>{faq.a}{faq.after && <> {faq.after}</>}</p>
             </div>
           ))}
         </div>
