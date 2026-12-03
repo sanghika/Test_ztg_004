@@ -102,6 +102,24 @@ export async function createApp() {
     next();
   });
 
+  // Cookie-authenticated writes must come from the app, including requests
+  // from sibling subdomains that SameSite cookies can still accompany.
+  app.use("/api", (req, res, next) => {
+    if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") {
+      return next();
+    }
+    const origin = req.get("Origin");
+    const fetchSite = req.get("Sec-Fetch-Site");
+    if (
+      (origin !== undefined && origin !== appOrigin) ||
+      (fetchSite !== undefined && fetchSite !== "same-origin") ||
+      (isProd && origin === undefined && fetchSite !== "same-origin")
+    ) {
+      return res.status(403).json({ message: "This request must come from ZiptoGit." });
+    }
+    next();
+  });
+
   // --- Rate limiting --- //
   // Tuned per endpoint cost: OAuth/auth routes are cheap targets for abuse,
   // read endpoints are hit often during normal use, and write/destructive
