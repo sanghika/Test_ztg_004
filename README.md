@@ -42,7 +42,7 @@ Run `npm ci` and `npm run build`. Set the production environment variables on yo
 
 Production startup rejects missing OAuth settings or a missing signing secret. If you previously relied on the OAuth secret to sign sessions, adding a dedicated signing secret will require existing users to reconnect once.
 
-Run `npm run lint` for strict TypeScript and ESLint checks and `npm test` for the automated suite. The lint tools support Node 20.19+, 22.13+, or 24+. Run `npm run test:browser` with Python Playwright and Chromium installed and a local production server. Set `ZTG_TEST_ORIGIN` if it listens at an origin other than `http://localhost:3000`. GitHub requests in those browser tests use fixtures.
+Run `npm run lint` for strict TypeScript and ESLint checks and `npm test` for the automated suite. Run `npm run test:coverage` to measure application branch coverage and generate `coverage/index.html`. The lint tools support Node 20.19+, 22.13+, or 24+. Run `npm run test:browser` with Python Playwright and Chromium installed and a local production server. Set `ZTG_TEST_ORIGIN` if it listens at an origin other than `http://localhost:3000`. GitHub requests in those browser tests use fixtures.
 
 ## Core Web Vitals
 

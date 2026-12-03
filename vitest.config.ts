@@ -9,8 +9,13 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["**/*.test.ts"],
+    include: ["**/*.test.{ts,tsx}"],
     exclude: ["node_modules", "dist"],
+    coverage: {
+      include: ["src/**/*.{ts,tsx,js,jsx}", "server/**/*.{ts,js}", "server.ts"],
+      exclude: ["**/*.test.*", "**/*.d.ts"],
+      reporter: ["text-summary", "json-summary", "html"],
+    },
     env: {
       NODE_ENV: "test",
     },
