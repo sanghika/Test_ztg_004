@@ -64,15 +64,13 @@ describe("renderPage", () => {
   it("declares the preferred site name on the homepage", () => {
     const html = renderPage(template, { path: "/" }, "<h1>Hero</h1>", ORIGIN);
     const json = html.match(/<script id="website-schema" type="application\/ld\+json">(.*?)<\/script>/)?.[1];
-    expect(JSON.parse(json ?? "null")).toMatchObject({
+    const site = JSON.parse(json ?? "null");
+    expect(site).toMatchObject({
       "@type": "WebSite", name: "ZiptoGit", url: ORIGIN + "/",
       "@id": ORIGIN + "/#website",
-      mainEntity: {
-        "@type": "WebApplication",
-        "@id": ORIGIN + "/#app",
-        subjectOf: { "@type": "SoftwareSourceCode", codeRepository: "https://github.com/sanghika/Test_ztg_004" },
-      },
+      isBasedOn: { "@type": "SoftwareSourceCode", codeRepository: "https://github.com/sanghika/Test_ztg_004" },
     });
+    expect(site).not.toHaveProperty("mainEntity");
   });
 
   it("escapes quotes and angle brackets in attribute and title text", () => {

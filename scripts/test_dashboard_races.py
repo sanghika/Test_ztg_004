@@ -17,6 +17,7 @@ from playwright.sync_api import expect, sync_playwright
 
 
 ORIGIN = os.getenv("ZTG_TEST_ORIGIN", "http://localhost:3000")
+CSRF_TOKEN = "a" * 64
 
 
 def archive(name):
@@ -40,6 +41,9 @@ class DashboardRaces(unittest.TestCase):
         context.add_cookies([{"name": "has_session", "value": "1", "url": ORIGIN}])
         self.page = context.new_page()
         self.page.route("**/api/**", lambda route: route.abort())
+        self.page.route("**/api/csrf-token", lambda route: route.fulfill(
+            status=204, headers={"set-cookie": f"csrfToken={CSRF_TOKEN}; Path=/; SameSite=Strict"}
+        ))
         repos = [
             {"id": i, "name": name, "full_name": f"demo/{name}", "default_branch": "main"}
             for i, name in enumerate(["first", "second"], start=1)
@@ -68,8 +72,10 @@ class DashboardRaces(unittest.TestCase):
             };
         """)
         commits = []
+        csrf_headers = []
 
         def record_commit(route):
+            csrf_headers.append(route.request.headers.get("x-csrf-token"))
             raw = route.request.post_data_buffer
             if route.request.headers.get("content-encoding") == "gzip":
                 raw = gzip.decompress(raw)
@@ -90,6 +96,7 @@ class DashboardRaces(unittest.TestCase):
         push.click()
         expect(page.get_by_role("button", name="Push more files")).to_be_visible()
         self.assertEqual([["second.txt"]], [[e["path"] for e in c["entries"]] for c in commits])
+        self.assertEqual([CSRF_TOKEN], csrf_headers)
 
     def test_delete_completion_keeps_new_repository_tree_and_selection(self):
         page = self.page

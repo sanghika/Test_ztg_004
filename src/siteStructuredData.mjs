@@ -11,20 +11,12 @@ export function websiteStructuredData(origin) {
     "@id": homeUrl + "#website",
     name: "ZiptoGit",
     url: homeUrl,
-    mainEntity: {
-      "@type": "WebApplication",
-      "@id": homeUrl + "#app",
-      name: "ZiptoGit",
-      url: homeUrl,
-      applicationCategory: "DeveloperApplication",
-      author: { "@type": "Person", name: "Dipesh Nalawade" },
-      subjectOf: {
-        "@type": "SoftwareSourceCode",
-        "@id": SOURCE_REPO_URL + "#source",
-        name: "ZiptoGit source code",
-        codeRepository: SOURCE_REPO_URL,
-      },
-      featureList: ["Upload ZIP contents to GitHub", "Create repositories", "Delete selected files and folders"],
+    author: { "@type": "Person", name: "Dipesh Nalawade" },
+    isBasedOn: {
+      "@type": "SoftwareSourceCode",
+      "@id": SOURCE_REPO_URL + "#source",
+      name: "ZiptoGit source code",
+      codeRepository: SOURCE_REPO_URL,
     },
   }).replace(/</g, "\\u003c");
 }
