@@ -131,19 +131,6 @@ export async function createApp() {
     next();
   });
 
-  app.use((req, res, next) => {
-    if (!req.path.toLowerCase().startsWith("/api/") ||
-        req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") {
-      return next();
-    }
-    const session = req.signedCookies?.[TOKEN_COOKIE];
-    if (typeof session === "string" &&
-        !verifyCsrfToken(req.cookies?.csrfToken, req.get("X-CSRF-Token"), session)) {
-      return res.status(403).json({ message: "Your security token is out of date. Reload ZiptoGit and try again." });
-    }
-    next();
-  });
-
   // --- Rate limiting --- //
   // Tuned per endpoint cost: OAuth/auth routes are cheap targets for abuse,
   // read endpoints are hit often during normal use, and write/destructive
@@ -152,6 +139,29 @@ export async function createApp() {
   const rateLimitHandler = (req: express.Request, res: express.Response) => {
     res.status(429).json({ message: "Too many requests. Please slow down and try again shortly." });
   };
+
+  const isApiWrite = (req: express.Request) => req.path.toLowerCase().startsWith("/api/") &&
+    req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS";
+
+  // Cap requests before token validation. The tighter limits below still
+  // control individual operations and expose their remaining quota.
+  app.use(rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 1000,
+    standardHeaders: false,
+    legacyHeaders: false,
+    skip: (req) => !isApiWrite(req),
+    handler: rateLimitHandler,
+  }));
+  app.use((req, res, next) => {
+    if (!isApiWrite(req)) return next();
+    const session = req.signedCookies?.[TOKEN_COOKIE];
+    if (typeof session === "string" &&
+        !verifyCsrfToken(req.cookies?.csrfToken, req.get("X-CSRF-Token"), session)) {
+      return res.status(403).json({ message: "Your security token is out of date. Reload ZiptoGit and try again." });
+    }
+    next();
+  });
 
   const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
