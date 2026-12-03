@@ -30,6 +30,7 @@
     "express-rate-limit": "^8.7.5",
     "jszip": "^3.10.1",
     "lucide-react": "^0.546.0",
+    "parse5": "^7.3.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "react-router-dom": "^7.18.7",

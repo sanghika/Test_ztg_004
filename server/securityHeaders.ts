@@ -1,4 +1,20 @@
 import { createHash } from "node:crypto";
+import { parse, type DefaultTreeAdapterTypes } from "parse5";
+
+export function inlineScripts(html: string): string[] {
+  const scripts: string[] = [];
+  function collect(node: DefaultTreeAdapterTypes.Node): void {
+    // Only hash executable startup tags with no attributes. In particular,
+    // external scripts and generated JSON-LD must not contribute hashes.
+    if ("tagName" in node && node.tagName === "script" && node.attrs.length === 0) {
+      scripts.push(node.childNodes.map((child) => "value" in child ? child.value : "").join(""));
+    } else if ("childNodes" in node) {
+      node.childNodes.forEach(collect);
+    }
+  }
+  collect(parse(html));
+  return scripts;
+}
 
 // HTML parsers normalize line endings before applying a script hash.
 export const inlineScriptSource = (source: string): string =>
@@ -7,7 +23,7 @@ export const inlineScriptSource = (source: string): string =>
 export const pageContentSecurityPolicy = (html: string): string => {
   // The production HTML uses the same two inline startup scripts on all routes.
   // The generated JSON-LD is data and requires no executable script permission.
-  const startupHashes = Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g), ([, script]) => inlineScriptSource(script));
+  const startupHashes = inlineScripts(html).map(inlineScriptSource);
   const googleTag = " https://*.googletagmanager.com";
   const googleAnalytics = " https://*.google-analytics.com https://*.analytics.google.com";
   return [

@@ -3,6 +3,7 @@ import crypto from "crypto";
 import zlib from "zlib";
 import request from "supertest";
 import { createApp } from "./server";
+import { inlineScripts } from "./server/securityHeaders";
 
 let app: Awaited<ReturnType<typeof createApp>>;
 
@@ -247,7 +248,7 @@ describe("has_session flag cookie", () => {
     expect(flag).not.toContain("gho_test_token");
     expect(findCookie(res, "gh_delete_permission")).toMatch(/^gh_delete_permission=;/);
 
-    const callbackScript = res.text.match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? "";
+    const [callbackScript = ""] = inlineScripts(res.text);
     const hash = crypto.createHash("sha256").update(callbackScript).digest("base64");
     expect(callbackScript).toContain("OAUTH_AUTH_SUCCESS");
     expect(res.headers["content-security-policy"]).toContain("script-src 'sha256-" + hash + "'");

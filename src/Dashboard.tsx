@@ -52,6 +52,16 @@ function suggestRepoName(existingRepos: RepoSummary[]): string {
 // GitHub repo names allow letters, numbers, '.', '-', '_' only.
 const REPO_NAME_PATTERN = /^[A-Za-z0-9._-]+$/;
 
+function githubRepositoryUrl(fullName: string): string | undefined {
+  const [owner, repo, extra] = fullName.split("/");
+  if (!owner || !repo || extra !== undefined ||
+      !/^[A-Za-z0-9-]+$/.test(owner) || !REPO_NAME_PATTERN.test(repo) ||
+      repo === "." || repo === "..") {
+    return undefined;
+  }
+  return `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+}
+
 // Controls: every button, input and select is 44px tall (see the spacing rules
 // in index.css). BTN is the shared shape; colour comes from BTN_PRIMARY /
 // BTN_SECONDARY / BTN_DANGER below. Text size is set where it is used (text-sm
@@ -208,7 +218,6 @@ export default function Dashboard({
   const [isUploading, setIsUploading] = useState(false);
   const [uploadStatusMsg, setUploadStatusMsg] = useState("");
   const [uploadProgress, setUploadProgress] = useState({ current: 0, total: 0 });
-  const [uploadSuccessUrl, setUploadSuccessUrl] = useState<string | null>(null);
   // What the success panel shows after a push (counts + commit), and any push-specific error.
   const [pushResult, setPushResult] = useState<{
     repo: string; fileCount: number; skipped: number; redacted: number; commitSha?: string; commitUrl?: string;
@@ -284,7 +293,6 @@ export default function Dashboard({
   }, []);
 
   const clearPushResult = () => {
-    setUploadSuccessUrl(null);
     setPushResult(null);
     setPushErrorMsg(null);
     setSecretWarningMsg(null);
@@ -487,8 +495,9 @@ export default function Dashboard({
     if (isUploading || !selectedRepoFullId || !selectedSource || isExtracting || extractedFiles.length === 0 || isCreatingRepo) return;
 
     // If it was already successful, open the link instead
-    if (uploadSuccessUrl) {
-      window.open(uploadSuccessUrl, "_blank");
+    if (pushResult) {
+      const repoUrl = githubRepositoryUrl(pushResult.repo);
+      if (repoUrl) window.open(repoUrl, "_blank", "noopener,noreferrer");
       return;
     }
 
@@ -553,7 +562,6 @@ export default function Dashboard({
           setUploadProgress({ current, total });
         }
       );
-      setUploadSuccessUrl(`https://github.com/${selectedRepoFullId}`);
       setPushResult({
         repo: selectedRepoFullId,
         fileCount: filesToUpload.length,
@@ -951,6 +959,7 @@ export default function Dashboard({
     </div>
   );
 
+  const pushedRepoUrl = pushResult && githubRepositoryUrl(pushResult.repo);
   const pushArea = pushResult ? (
     <div role="status" className="rounded-panel border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 p-4">
       <div className="flex items-start gap-3">
@@ -969,14 +978,14 @@ export default function Dashboard({
         </div>
       </div>
       <div className="flex flex-wrap gap-2 mt-4">
-        <a
-          href={uploadSuccessUrl || `https://github.com/${pushResult.repo}`}
+        {pushedRepoUrl && <a
+          href={pushedRepoUrl}
           target="_blank"
           rel="noopener noreferrer"
           className={`${BTN} text-sm bg-primary text-on-primary hover:bg-primary-hover transition-colors`}
         >
           View on GitHub <ExternalLink className="w-4 h-4" />
-        </a>
+        </a>}
         {pushResult.commitUrl && (
           <a
             href={pushResult.commitUrl}
