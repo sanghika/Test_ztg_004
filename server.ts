@@ -54,6 +54,17 @@ export async function createApp() {
 
   const { appOrigin, clientId, clientSecret, cookieSecret } = readAuthConfig(process.env);
   const redirectUri = appOrigin + OAUTH_CALLBACK_PATH;
+  const csrfTokenFor = (session: string) => crypto.createHmac("sha256", cookieSecret)
+    .update("ziptogit:csrf:")
+    .update(session)
+    .digest("hex");
+  const setCsrfTokenCookie = (res: express.Response, session: string) => {
+    res.cookie("csrfToken", csrfTokenFor(session), { secure: isProd, sameSite: "strict", path: "/" });
+  };
+  const verifyCsrfToken = (cookie: unknown, header: string | undefined, session: string) => {
+    if (typeof cookie !== "string" || cookie !== header || !/^[a-f0-9]{64}$/.test(cookie)) return false;
+    return crypto.timingSafeEqual(Buffer.from(cookie, "hex"), Buffer.from(csrfTokenFor(session), "hex"));
+  };
 
   // Compresses JSON API responses and static assets (HTML/CSS/JS) on the
   // wire. /api/delete-paths streams newline-delimited JSON progress events and
@@ -129,6 +140,29 @@ export async function createApp() {
     res.status(429).json({ message: "Too many requests. Please slow down and try again shortly." });
   };
 
+  const isApiWrite = (req: express.Request) => req.path.toLowerCase().startsWith("/api/") &&
+    req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS";
+
+  // Cap requests before token validation. The tighter limits below still
+  // control individual operations and expose their remaining quota.
+  app.use(rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 1000,
+    standardHeaders: false,
+    legacyHeaders: false,
+    skip: (req) => !isApiWrite(req),
+    handler: rateLimitHandler,
+  }));
+  app.use((req, res, next) => {
+    if (!isApiWrite(req)) return next();
+    const session = req.signedCookies?.[TOKEN_COOKIE];
+    if (typeof session === "string" &&
+        !verifyCsrfToken(req.cookies?.csrfToken, req.get("X-CSRF-Token"), session)) {
+      return res.status(403).json({ message: "Your security token is out of date. Reload ZiptoGit and try again." });
+    }
+    next();
+  });
+
   const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 30,
@@ -154,7 +188,12 @@ export async function createApp() {
   });
 
   app.use(["/api/auth/url", "/auth/callback", "/api/logout"], authLimiter);
-  app.use(["/api/me", "/api/bootstrap", "/api/repo-tree"], readLimiter);
+  app.use(["/api/me", "/api/bootstrap", "/api/repo-tree", "/api/csrf-token"], readLimiter);
+  app.get("/api/csrf-token", (req, res) => {
+    const session = req.signedCookies?.[TOKEN_COOKIE];
+    if (typeof session === "string") setCsrfTokenCookie(res, session);
+    res.status(204).end();
+  });
   // "/api/repos" is dual-purpose (GET list / POST create), so it needs to pick
   // its limiter by method rather than being lumped into one blanket app.use.
   app.use("/api/repos", (req, res, next) => (req.method === "GET" ? readLimiter : writeLimiter)(req, res, next));
@@ -223,10 +262,12 @@ export async function createApp() {
       res.clearCookie(DELETE_PERMISSION_COOKIE, { path: "/" });
     }
     setSessionFlag(res);
+    setCsrfTokenCookie(res, token);
   };
   const clearSession = (res: express.Response) => {
     res.clearCookie(TOKEN_COOKIE, { path: "/" });
     res.clearCookie(DELETE_PERMISSION_COOKIE, { path: "/" });
+    res.clearCookie("csrfToken", { path: "/", secure: isProd, sameSite: "strict" });
     clearSessionFlag(res);
   };
 

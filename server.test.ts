@@ -224,6 +224,13 @@ const signedCookie = (name: string, value: string, secret = "test_session_secret
 const findCookie = (res: request.Response, name: string) =>
   getSetCookies(res).find((c) => c.startsWith(`${name}=`));
 
+const writeCredentials = async (session: string) => {
+  const response = await request(app).get("/api/csrf-token").set("Cookie", session);
+  const cookie = findCookie(response, "csrfToken")?.split(";")[0];
+  if (!cookie) throw new Error("Expected a CSRF token cookie");
+  return { Cookie: [session, cookie].join("; "), "X-CSRF-Token": cookie.slice("csrfToken=".length) };
+};
+
 describe("has_session flag cookie", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -310,7 +317,7 @@ describe("revoking GitHub access on disconnect", () => {
   it.each([204, 404])("clears session cookies when GitHub responds with %s", async (status) => {
     const revoke = vi.fn().mockResolvedValue({ status });
     vi.stubGlobal("fetch", revoke);
-    const res = await request(app).post("/api/logout").set("Cookie", signedCookie("gh_session", "token-to-revoke"));
+    const res = await request(app).post("/api/logout").set(await writeCredentials(signedCookie("gh_session", "token-to-revoke")));
     expect(res.status).toBe(200);
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(revoke).toHaveBeenCalledWith("https://api.github.com/applications/test_client_id/token", expect.objectContaining({
@@ -327,7 +334,7 @@ describe("revoking GitHub access on disconnect", () => {
 
   it("keeps the session available to retry if GitHub fails to revoke it", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ status: 503 }));
-    const res = await request(app).post("/api/logout").set("Cookie", signedCookie("gh_session", "active-token"));
+    const res = await request(app).post("/api/logout").set(await writeCredentials(signedCookie("gh_session", "active-token")));
     expect(res.status).toBe(502);
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(getSetCookies(res)).toEqual([]);
@@ -360,7 +367,7 @@ describe("request body limits", () => {
   it("accepts a body over 100 KB on /api/upload/blobs once authenticated", async () => {
     const res = await request(app)
       .post("/api/upload/blobs")
-      .set("Cookie", session())
+      .set(await writeCredentials(session()))
       // An unsafe path makes the route answer 400 before it would call GitHub,
       // which proves the large body was parsed rather than rejected as 413.
       .send({ owner: "x", repo: "y", files: [{ path: "../evil.txt", content: oversizedForDefault }] });
@@ -376,7 +383,7 @@ describe("request body limits", () => {
     });
     const compressedRequest = request(app)
       .post("/api/upload/blobs")
-      .set("Cookie", session())
+      .set(await writeCredentials(session()))
       .set("Content-Type", "application/json")
       .set("Content-Encoding", "gzip");
     // Write the gzip bytes directly. Superagent's JSON serializer would
@@ -391,7 +398,7 @@ describe("request body limits", () => {
   it("accepts a list over 100 KB on /api/upload/commit once authenticated", async () => {
     const entries = Array.from({ length: 2000 }, (_, i) => ({ path: `some/folder/file-${i}.txt`, sha: "a".repeat(40) }));
     entries.push({ path: "../evil.txt", sha: "a".repeat(40) });
-    const res = await request(app).post("/api/upload/commit").set("Cookie", session()).send({ owner: "x", repo: "y", entries });
+    const res = await request(app).post("/api/upload/commit").set(await writeCredentials(session())).send({ owner: "x", repo: "y", entries });
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/paths are invalid/i);
   });
@@ -406,7 +413,7 @@ describe("request body limits", () => {
   ])("rejects %s on /api/upload/commit", async (_label, entry) => {
     const res = await request(app)
       .post("/api/upload/commit")
-      .set("Cookie", session())
+      .set(await writeCredentials(session()))
       .send({ owner: "x", repo: "y", entries: [entry] });
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/valid blob SHA or non-empty text content/i);
@@ -417,7 +424,7 @@ describe("request body limits", () => {
     paths.push("../evil.txt");
     const res = await request(app)
       .post("/api/delete-paths")
-      .set("Cookie", session())
+      .set(await writeCredentials(session()))
       .send({ owner: "x", repo: "y", paths });
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/paths are invalid/i);

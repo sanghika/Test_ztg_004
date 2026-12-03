@@ -5,9 +5,10 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe.each(["streaming", "buffered"])("%s delete responses", (mode) => {
   const mockResponse = (body: string) => {
+    vi.stubGlobal("document", { cookie: "csrfToken=" + "a".repeat(64) });
     const response = new Response(body, { headers: { "Content-Type": "application/x-ndjson" } });
     if (mode === "buffered") Object.defineProperty(response, "body", { value: null });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+    vi.stubGlobal("fetch", vi.fn(async (path: string) => path === "/api/csrf-token" ? new Response(null, { status: 204 }) : response));
   };
 
   it.each([

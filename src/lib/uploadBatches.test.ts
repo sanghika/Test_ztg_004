@@ -107,8 +107,8 @@ const json = (status: number, data: unknown) =>
 
 // Decodes a request body the way the server does: gunzip when the client said it gzipped it.
 const readBody = async (init: RequestInit): Promise<any> => {
-  const headers = init.headers as Record<string, string>;
-  if (headers["Content-Encoding"] === "gzip") {
+  const headers = new Headers(init.headers);
+  if (headers.get("Content-Encoding") === "gzip") {
     const bytes = Buffer.from(await (init.body as Blob).arrayBuffer());
     return JSON.parse(zlib.gunzipSync(bytes).toString("utf-8"));
   }
@@ -116,12 +116,14 @@ const readBody = async (init: RequestInit): Promise<any> => {
 };
 
 const installFakeServer = (handler?: (call: Call, attempt: number) => Response | undefined) => {
+  vi.stubGlobal("document", { cookie: "csrfToken=" + "a".repeat(64) });
   const calls: Call[] = [];
   const attempts = new Map<string, number>();
   vi.stubGlobal(
     "fetch",
     vi.fn(async (path: string, init: RequestInit) => {
-      const call: Call = { path, body: await readBody(init), headers: init.headers as Record<string, string> };
+      if (path === "/api/csrf-token") return new Response(null, { status: 204 });
+      const call: Call = { path, body: await readBody(init), headers: Object.fromEntries(new Headers(init.headers)) };
       calls.push(call);
       const attempt = (attempts.get(path) ?? 0) + 1;
       attempts.set(path, attempt);
@@ -209,8 +211,8 @@ describe("uploadToGitHub (batched)", () => {
     const calls = installFakeServer();
     await uploadToGitHub("o", "r", [binFile("a.bin", 1000)], "msg", vi.fn());
 
-    expect(calls[0].headers["Content-Encoding"]).toBe("gzip"); // blobs
-    expect(calls[1].headers["Content-Encoding"]).toBe("gzip"); // commit
+    expect(calls[0].headers["content-encoding"]).toBe("gzip"); // blobs
+    expect(calls[1].headers["content-encoding"]).toBe("gzip"); // commit
   });
 
   it("sends the same JSON when browser gzip is unavailable", async () => {
@@ -219,9 +221,9 @@ describe("uploadToGitHub (batched)", () => {
     const files = [binFile("a.bin", 1000)];
     await uploadToGitHub("o", "r", files, "msg", vi.fn());
 
-    expect(calls[0].headers["Content-Encoding"]).toBeUndefined();
+    expect(calls[0].headers["content-encoding"]).toBeUndefined();
     expect(calls[0].body).toEqual({ owner: "o", repo: "r", files });
-    expect(calls[1].headers["Content-Encoding"]).toBeUndefined();
+    expect(calls[1].headers["content-encoding"]).toBeUndefined();
     expect(calls[1].body.entries).toEqual([{ path: "a.bin", sha: sha("a.bin".length) }]);
   });
 

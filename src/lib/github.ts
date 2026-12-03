@@ -251,8 +251,21 @@ class ApiError extends Error {
   }
 }
 
+let csrfRefresh: Promise<Response> | undefined;
+
 async function apiFetch(path: string, options: RequestInit = {}): Promise<Response> {
-  const res = await fetch(path, { ...options, credentials: "include" });
+  const method = options.method?.toUpperCase() ?? "GET";
+  const headers = new Headers(options.headers);
+  if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
+    csrfRefresh ??= apiFetch("/api/csrf-token").catch((error: unknown) => {
+      csrfRefresh = undefined;
+      throw error;
+    });
+    await csrfRefresh;
+    const csrfToken = document.cookie.match(/(?:^|;\s*)csrfToken=([a-f0-9]{64})(?:;|$)/)?.[1];
+    if (csrfToken) headers.set("X-CSRF-Token", csrfToken);
+  }
+  const res = await fetch(path, { ...options, headers, credentials: "include" });
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
     try {

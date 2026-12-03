@@ -29,6 +29,14 @@ const session = (token = "tok") => [signedCookie("gh_session", token), "has_sess
 
 let app: Awaited<ReturnType<typeof createApp>>;
 
+const writeCredentials = async (...extraCookies: string[]) => {
+  const cookies = [...session(), ...extraCookies];
+  const response = await request(app).get("/api/csrf-token").set("Cookie", cookies);
+  const csrfCookie = (response.headers["set-cookie"] as unknown as string[])?.[0]?.split(";")[0];
+  if (!csrfCookie) throw new Error("Expected a CSRF token cookie");
+  return { Cookie: [...cookies, csrfCookie].join("; "), "X-CSRF-Token": csrfCookie.slice("csrfToken=".length) };
+};
+
 beforeAll(async () => {
   process.env.GITHUB_CLIENT_ID = "test_client_id";
   process.env.GITHUB_CLIENT_SECRET = "test_client_secret";
@@ -59,7 +67,7 @@ describe("GitHub error logging", () => {
     try {
       const res = await request(app)
         .post("/api/upload/commit")
-        .set("Cookie", session())
+        .set(await writeCredentials())
         .send({ owner: "octocat", repo: "r1", entries: [{ path: "a.txt", content }] });
       expect(res.status).toBe(403);
       expect(res.body.message).toBe("Permission denied");
@@ -186,7 +194,7 @@ describe("repository changes", () => {
 
   it("POST /api/repos returns only id, name and full_name", async () => {
     mocks.createRepository.mockResolvedValue(fullGithubRepo);
-    const res = await request(app).post("/api/repos").set("Cookie", session()).send({ name: "new" });
+    const res = await request(app).post("/api/repos").set(await writeCredentials()).send({ name: "new" });
     expect(res.status).toBe(201);
     expect(res.body).toEqual({ id: 9, name: "new", full_name: "octocat/new" });
   });
@@ -194,7 +202,7 @@ describe("repository changes", () => {
   it("creating a repo drops the cached list so the next load includes it", async () => {
     mocks.createRepository.mockResolvedValue(fullGithubRepo);
     await request(app).get("/api/bootstrap").set("Cookie", session());
-    await request(app).post("/api/repos").set("Cookie", session()).send({ name: "new" });
+    await request(app).post("/api/repos").set(await writeCredentials()).send({ name: "new" });
     await request(app).get("/api/bootstrap").set("Cookie", session());
     expect(mocks.fetchRepositoryPage).toHaveBeenCalledTimes(2);
   });
@@ -202,7 +210,7 @@ describe("repository changes", () => {
   it("keeps full-repository deletion disabled without permission for the current token", async () => {
     const otherToken = crypto.createHash("sha256").update("other-token").digest("hex");
     const res = await request(app).delete("/api/repo")
-      .set("Cookie", [...session(), signedCookie("gh_delete_permission", otherToken)])
+      .set(await writeCredentials(signedCookie("gh_delete_permission", otherToken)))
       .send({ owner: "octocat", repo: "r1" });
     expect(res.status).toBe(403);
     expect(res.headers["cache-control"]).toBe("private, no-store");
@@ -214,7 +222,7 @@ describe("repository changes", () => {
     await request(app).get("/api/bootstrap").set("Cookie", session());
     const fingerprint = crypto.createHash("sha256").update("tok").digest("hex");
     const res = await request(app).delete("/api/repo")
-      .set("Cookie", [...session(), signedCookie("gh_delete_permission", fingerprint)])
+      .set(await writeCredentials(signedCookie("gh_delete_permission", fingerprint)))
       .send({ owner: "octocat", repo: "r1" });
     expect(res.status).toBe(200);
     await request(app).get("/api/bootstrap").set("Cookie", session());
@@ -225,7 +233,7 @@ describe("repository changes", () => {
     await request(app).get("/api/bootstrap").set("Cookie", session());
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ status: 204 }));
     try {
-      expect((await request(app).post("/api/logout").set("Cookie", session())).status).toBe(200);
+      expect((await request(app).post("/api/logout").set(await writeCredentials())).status).toBe(200);
     } finally {
       vi.unstubAllGlobals();
     }
