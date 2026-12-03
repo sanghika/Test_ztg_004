@@ -138,9 +138,9 @@ const FOOTER_LINKS = [
 ] as const;
 
 const SECURITY_REPORTS = [
-  { name: "Qualys SSL Labs", grade: "A+", url: "https://www.ssllabs.com/ssltest/analyze.html?d=ziptogit.in" },
-  { name: "MDN HTTP Observatory", grade: "A+", url: "https://developer.mozilla.org/en-US/observatory/analyze?host=ziptogit.in" },
-  { name: "Security Headers", grade: "A", url: "https://securityheaders.com/?q=https%3A%2F%2Fziptogit.in%2F&followRedirects=on" },
+  { name: "Qualys SSL Labs", grade: "A+", date: "2026-12-02", label: "Dec 2, 2026", url: "https://www.ssllabs.com/ssltest/analyze.html?d=ziptogit.in" },
+  { name: "MDN HTTP Observatory", grade: "A+", date: "2026-12-02", label: "Dec 2, 2026", url: "https://developer.mozilla.org/en-US/observatory/analyze?host=ziptogit.in" },
+  { name: "Security Headers", grade: "A+", date: "2026-12-03", label: "Dec 3, 2026", url: "https://securityheaders.com/?q=https%3A%2F%2Fziptogit.in%2F&followRedirects=on" },
 ] as const;
 
 function Footer({ widthClass }: { widthClass: string }) {
@@ -162,13 +162,14 @@ function Footer({ widthClass }: { widthClass: string }) {
         ))}
       </nav>
       <div className="mb-4 mt-2 text-sm text-muted">
-        <p>Security checks for ziptogit.in · <time dateTime="2026-12-02">Dec 2, 2026</time></p>
+        <p>Security checks for ziptogit.in</p>
         <ul className="mt-2 flex flex-wrap justify-center gap-2">
-          {SECURITY_REPORTS.map(({ name, grade, url }) => (
+          {SECURITY_REPORTS.map(({ name, grade, date, label, url }) => (
             <li key={name}>
               <a href={url} className={`${NAV_LINK} gap-2 rounded-control border border-edge-subtle px-3`}>
                 {name} <span aria-hidden="true">·</span> <strong>{grade}</strong>
               </a>
+              <time dateTime={date} className="mt-1 block text-xs">{label}</time>
             </li>
           ))}
         </ul>
