@@ -8,3 +8,4 @@ server.js
 !.env.example
 __pycache__/
 .venv/
+coverage/
