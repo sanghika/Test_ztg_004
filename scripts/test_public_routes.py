@@ -107,6 +107,8 @@ class PublicRoutes(unittest.TestCase):
         """)
         response = page.goto(f"{ORIGIN}/")
         self.assertEqual("DENY", response.headers["x-frame-options"])
+        self.assertEqual("strict-origin-when-cross-origin", response.headers["referrer-policy"])
+        self.assertEqual("camera=(), geolocation=(), microphone=()", response.headers["permissions-policy"])
         policy = response.headers["content-security-policy"]
         self.assertIn("frame-ancestors 'none'", policy)
         scripts = next(rule for rule in policy.split("; ") if rule.startswith("script-src "))
