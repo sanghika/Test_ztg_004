@@ -18,7 +18,7 @@ describe("content page titles", () => {
     for (const route of PRERENDER_ROUTES) {
       if (route.path === "/" || route.noindex) continue;
       const guide = Object.values(guides).find((item) => item.path === route.path);
-      expect(route.title).toBe(`${guide?.heading ?? PAGE_TITLES[route.path as keyof typeof PAGE_TITLES]} | ZiptoGit`);
+      expect(route.title).toBe(`${guide?.searchTitle ?? PAGE_TITLES[route.path as keyof typeof PAGE_TITLES]} | ZiptoGit`);
     }
   });
 });

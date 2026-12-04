@@ -485,6 +485,12 @@ function HowItWorksPage() {
       <article className={guideClass}>
         <h1 className={T.h1}>How ZiptoGit works</h1>
         <p className="my-4">ZiptoGit extracts project files on your device. After you confirm, the server uses the GitHub REST API to write a commit to the default branch of the repository you chose.</p>
+        <h2 className={T.h2}>Which upload method fits your project?</h2>
+        <ul className="my-4 list-disc space-y-2 pl-6">
+          <li><strong>ZIP archive:</strong> choose this when your project already comes as a ZIP. Its extracted contents become repository files in one upload commit.</li>
+          <li><strong>Desktop folder:</strong> use the folder picker when your project is already unpacked. Check the file count and skip generated files such as build output.</li>
+          <li><strong>Existing repository:</strong> match the directory structure already on GitHub. A push updates paths that match and adds new ones. Use Manage files to remove obsolete paths.</li>
+        </ul>
         <h2 className={T.h2}>Choose a workflow</h2>
         <GuideLinks />
         <h2 className={T.h2}>Before you commit</h2>
@@ -501,6 +507,9 @@ function WorkflowGuide({ name }: { name: keyof typeof guides }) {
   return (
     <PageLayout>
       <article className={guideClass}>
+        <nav aria-label="Breadcrumb" className="mb-2 text-sm">
+          <Link className="inline-flex min-h-11 items-center underline" to="/how-it-works">GitHub guides</Link>
+        </nav>
         <h1 className={T.h1}>{guide.heading}</h1>
         <p className="my-4">{guide.description}</p>
         <h2 className={T.h2} id="instructions">Steps</h2>
@@ -509,8 +518,8 @@ function WorkflowGuide({ name }: { name: keyof typeof guides }) {
           <h2 className={T.h2}>Check where your files landed</h2>
           <p>A ZIP containing <code>demo/index.html</code> and <code>demo/styles/site.css</code> produces <code>index.html</code> at the repository root and <code>styles/site.css</code> in the styles folder. Inspect those paths in the commit diff.</p>
         </section>}
-        {name === "phone" && <p>If the archive is hard to find on Android, open Downloads in the system file picker. On iPhone, locate the saved ZIP in Files before starting the upload.</p>}
-        {name === "studio" && <p>When updating an earlier export, choose the same repository. New files are added and matching paths are updated. Files you removed in AI Studio remain on GitHub until you select them in Manage files.</p>}
+        {name === "phone" && <p>If the archive is hard to find on Android, open Downloads in the system file picker. On iPhone, locate the saved ZIP in Files before starting the upload. A cloud-only file may need to finish downloading before the browser can read it. A push still requires write access to the selected repository.</p>}
+        {name === "studio" && <p>When updating an earlier export, choose the same repository. New files are added and matching paths are updated. Files you removed in AI Studio remain on GitHub until you <Link to={guides.bulk.path} className="underline">delete the obsolete files</Link>. Uploading the source creates a GitHub commit. To run the app, follow its own setup instructions and configure its API credentials separately.</p>}
         {name === "bulk" && <section>
           <h2 className={T.h2}>Remove files across folders</h2>
           <p>Select <code>dist</code> and <code>docs/old-setup.md</code> together to remove generated files and one obsolete document. Other files under <code>docs</code> stay in place.</p>
@@ -518,7 +527,12 @@ function WorkflowGuide({ name }: { name: keyof typeof guides }) {
           <p>For whole-repository deletion, open Danger zone in Manage files. Choose Authorize repository deletion if prompted. Choose Delete repository…, enter the full owner/repository name and confirm with Delete forever. This removes the entire repository and requires separate GitHub authorization.</p>
         </section>}
         <GuideQuestions questions={guide.questions} />
-        <p className="mt-6"><Link className="underline" to="/">Open ZiptoGit</Link> · <Link className="underline" to="/how-it-works">Browse the other guides</Link></p>
+        <nav aria-label="Next steps" className="mt-6 flex flex-wrap gap-x-4">
+          <Link className="inline-flex min-h-11 items-center underline" to="/">Open ZiptoGit</Link>
+          <Link className="inline-flex min-h-11 items-center underline" to="/faq">Upload limits and permissions</Link>
+          {name !== "zip" && <Link className="inline-flex min-h-11 items-center underline" to={guides.zip.path}>ZIP upload walkthrough</Link>}
+          {name === "zip" && <Link className="inline-flex min-h-11 items-center underline" to={guides.phone.path}>Android and iPhone upload steps</Link>}
+        </nav>
       </article>
     </PageLayout>
   );

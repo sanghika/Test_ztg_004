@@ -8,11 +8,11 @@ export const HOME_DESCRIPTION = "Upload ZIP projects from your phone or desktop,
 
 // Shown in the tab as "<title> | ZiptoGit".
 export const PAGE_TITLES = {
-  "/how-it-works": "How ZiptoGit works",
-  "/faq": "GitHub ZIP uploads: limits, permissions and pricing",
-  "/privacy": "Privacy policy",
-  "/terms": "Terms of service",
-  "/contact": "Contact us",
+  "/how-it-works": "GitHub Upload and File Management Guides",
+  "/faq": "GitHub ZIP Upload Limits and Permissions",
+  "/privacy": "Privacy Policy for GitHub Repository Access",
+  "/terms": "Terms of Service for ZiptoGit Users",
+  "/contact": "Contact and GitHub Upload Support",
 } as const;
 
 export const PAGE_DESCRIPTIONS: Record<keyof typeof PAGE_TITLES, string> = {
@@ -32,7 +32,7 @@ export type PrerenderRoute = {
 
 const publicPages: PrerenderRoute[] = [
   { path: "/", title: HOME_TITLE, description: HOME_DESCRIPTION },
-  ...Object.values(guides).map(({ path, heading, description }) => ({ path, title: `${heading} | ZiptoGit`, description })),
+  ...Object.values(guides).map(({ path, searchTitle, description }) => ({ path, title: `${searchTitle} | ZiptoGit`, description })),
   ...(Object.keys(PAGE_TITLES) as (keyof typeof PAGE_TITLES)[]).map((path) => ({
     path,
     title: `${PAGE_TITLES[path]} | ZiptoGit`,
