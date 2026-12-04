@@ -83,7 +83,7 @@ function ThemeToggle({ theme, onToggle, className = "" }: { theme: Theme; onTogg
     <button
       type="button"
       onClick={onToggle}
-      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      aria-label="Dark mode"
       aria-pressed={isDark}
       title={isDark ? "Switch to light mode" : "Switch to dark mode"}
       // The track is 32px tall; the ::after extends the tappable area to 48px
@@ -266,19 +266,36 @@ function RouteEffects() {
   }, []);
 
   useLayoutEffect(() => {
+    let headingObserver: MutationObserver | undefined;
     if (previousPath.current !== pathname) {
       previousPath.current = pathname;
-      const heading = document.querySelector<HTMLElement>("main h1") ?? document.querySelector<HTMLElement>("main");
-      if (heading) {
-        heading.tabIndex = -1;
-        heading.focus({ preventScroll: true });
+      const main = document.querySelector("main");
+      const focusHeading = (element: HTMLElement) => {
+        element.tabIndex = -1;
+        element.focus({ preventScroll: true });
+      };
+      if (main) {
+        const heading = main.querySelector("h1");
+        focusHeading(heading ?? main);
+        if (!heading) {
+          headingObserver = new MutationObserver(() => {
+            const loadedHeading = main.querySelector("h1");
+            if (!loadedHeading) return;
+            headingObserver?.disconnect();
+            if (document.activeElement === main) focusHeading(loadedHeading);
+          });
+          headingObserver.observe(main, { childList: true, subtree: true });
+        }
       }
       window.scrollTo(0, navigationType === "POP" ? scrollPositions.current.get(key) ?? 0 : 0);
     }
     const saveScroll = () => scrollPositions.current.set(key, window.scrollY);
     saveScroll();
     window.addEventListener("scroll", saveScroll, { passive: true });
-    return () => window.removeEventListener("scroll", saveScroll);
+    return () => {
+      headingObserver?.disconnect();
+      window.removeEventListener("scroll", saveScroll);
+    };
   }, [key, pathname, navigationType]);
 
   return null;
@@ -327,7 +344,13 @@ function HomeLayout({ Uploader }: { Uploader: ComponentType }) {
           of floating in the middle of the viewport. */}
       <main className="flex-1 flex flex-col items-center px-4 pt-4 pb-8 sm:px-6 relative">
         <UploaderErrorBoundary>
-          <Uploader />
+          <Suspense fallback={
+            <div className={`${CARD_EDGE} w-full max-w-content p-6 text-muted`} role="status">
+              Loading uploader…
+            </div>
+          }>
+            <Uploader />
+          </Suspense>
         </UploaderErrorBoundary>
       </main>
 
@@ -459,7 +482,7 @@ const uploadLimitMiB = MAX_TOTAL_UPLOAD_BYTES / (1024 * 1024);
 const HOW_IT_WORKS_STEPS = [
   {
     title: "Choose or create a public or private repository",
-    body: "Choose Connect GitHub and authorize access. In Push files, select a repository you can write to. To start a new project, choose + Create new repository, enter a name, select Public or Private, and choose Create repository.",
+    body: "Choose Connect GitHub and authorize access. In Push files, select a repository you can write to. To start a new project, choose New repository, enter a name, select Public or Private, and choose Create repository.",
   },
   {
     title: "Add a ZIP or folder",
@@ -507,7 +530,7 @@ function PhoneUploadPage() {
         <p>ZiptoGit lets you upload a project ZIP from an Android or iPhone browser and commit its files to GitHub. Save the ZIP on your phone first. The extracted files must fit within {uploadLimitMiB} MiB.</p>
         <ol className="my-6 list-decimal space-y-3 pl-6">
           <li><Link to="/" className="underline">Open ZiptoGit</Link>, tap <strong>Connect GitHub</strong>, and authorize the app.</li>
-          <li>Under <strong>Push files</strong>, select a repository. For a new project, tap <strong>+ Create new repository</strong>, enter its name, pick Public or Private, and tap <strong>Create repository</strong>.</li>
+          <li>Under <strong>Push files</strong>, select a repository. For a new project, tap <strong>New repository</strong>, enter its name, pick Public or Private, and tap <strong>Create repository</strong>.</li>
           <li>Tap <strong>Choose ZIP file</strong>. Use your phone’s file picker to open the archive from Downloads or wherever you saved it. Wait for the extracted file count to appear.</li>
           <li>Check the destination and tap <strong>Push files</strong>. Review any scan warning before continuing. When the upload finishes, tap <strong>View on GitHub</strong> to see the files on the default branch.</li>
         </ol>
@@ -604,10 +627,8 @@ export function AppRoutes({ Uploader }: { Uploader: ComponentType }) {
 export default function App({ Uploader }: { Uploader: ComponentType }) {
   return (
     <BrowserRouter>
-      <Suspense fallback={null}>
-        <RouteEffects />
-        <AppRoutes Uploader={Uploader} />
-      </Suspense>
+      <RouteEffects />
+      <AppRoutes Uploader={Uploader} />
     </BrowserRouter>
   );
 }

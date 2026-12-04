@@ -1,28 +1,15 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import type { CSSProperties } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Folder, FolderOpen, File as FileIcon } from "lucide-react";
 import type { RepoTreeEntry } from "../lib/github";
 import { buildTree, flattenTree, isPathCovered, toggleSelection, visibleRange } from "../lib/fileTree";
 import type { TreeNode } from "../lib/fileTree";
 
-// Touch targets: every row is 44px tall on touch screens and 32px with a mouse
-// (pointer-fine), so a desktop panel shows 12 rows instead of 8. The windowing
-// below needs the height in pixels, so it follows the same media query the row
-// classes use (Tailwind's `pointer-fine:` is `@media (pointer: fine)`).
-const FINE_POINTER = "(pointer: fine)";
-const ROW_HEIGHT_TOUCH = 44;
-const ROW_HEIGHT_FINE = 32;
+const ROW_HEIGHT = 44;
 // Matches `max-h-96` on the scroll box, used until the real height is measured.
 const DEFAULT_VIEWPORT = 384;
 // Rows rendered above and below the visible ones, so fast scrolling stays filled.
 const OVERSCAN = 8;
-
-const subscribeFinePointer = (onChange: () => void) => {
-  const mq = window.matchMedia(FINE_POINTER);
-  mq.addEventListener("change", onChange);
-  return () => mq.removeEventListener("change", onChange);
-};
-const getFinePointer = () => window.matchMedia(FINE_POINTER).matches;
-const getFinePointerOnServer = () => true;
 
 interface RowProps {
   node: TreeNode;
@@ -51,44 +38,26 @@ const Row = memo(function Row({
   onToggleCollapse,
 }: RowProps) {
   const checkboxDisabled = covered && !explicitlySelected;
-  const guides = [];
-  // One guide line per ancestor level, under that ancestor's chevron centre.
-  for (let level = 1; level <= depth; level++) {
-    guides.push(
-      <span
-        key={level}
-        aria-hidden="true"
-        className="absolute inset-y-0 w-px bg-edge-subtle pointer-events-none"
-        style={{ left: `calc(var(--ztg-step) * ${level - 1} + var(--ztg-ml))` }}
-      />
-    );
-  }
-
-  // The chevron is a 44x44 (32x32) button; the checkbox, icon and name sit
-  // inside ONE label, so the whole rest of the row toggles the checkbox (the
-  // 16px box itself is never the thing you have to hit).
   return (
     <div
       role="listitem"
       aria-posinset={position}
       aria-setsize={setSize}
-      aria-level={depth + 1}
-      className="relative flex items-center text-sm h-11 pointer-fine:h-8"
-      style={{ paddingLeft: `calc(var(--ztg-step) * ${depth})` }}
+      className="repo-file-row relative flex items-center text-sm"
+      style={{ "--file-indent": `min(${depth}rem, 22%)`, paddingInlineStart: "var(--file-indent)", height: ROW_HEIGHT } as CSSProperties}
     >
-      {guides}
       {node.type === "tree" ? (
         <button
           type="button"
           onClick={() => onToggleCollapse(node.path)}
           aria-label={collapsed ? `Expand ${node.name} folder` : `Collapse ${node.name} folder`}
           aria-expanded={!collapsed}
-          className="h-11 w-11 pointer-fine:h-8 pointer-fine:w-8 inline-flex items-center justify-center rounded-control text-muted hover:text-slate-700 dark:hover:text-slate-200 hover:bg-tint-2 shrink-0"
+          className="h-full min-w-[44px] w-11 inline-flex items-center justify-center rounded-control text-muted hover:text-slate-700 dark:hover:text-slate-200 hover:bg-tint-2 shrink-0"
         >
           {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
         </button>
       ) : (
-        <span className="w-11 pointer-fine:w-8 shrink-0" />
+        <span className="min-w-[44px] w-11 shrink-0" />
       )}
       <label
         className={`flex flex-1 items-center gap-3 h-full min-w-0 ${
@@ -97,6 +66,7 @@ const Row = memo(function Row({
       >
         <input
           type="checkbox"
+          aria-label={node.path}
           checked={covered}
           disabled={checkboxDisabled}
           onChange={() => onToggle(node.path)}
@@ -109,7 +79,7 @@ const Row = memo(function Row({
         ) : (
           <FileIcon className="w-4 h-4 text-muted shrink-0" />
         )}
-        <span className={`truncate font-mono ${covered ? "text-red-700 dark:text-red-400 line-through" : "text-slate-700 dark:text-slate-300"}`}>
+        <span title={node.path} className={`truncate font-mono ${covered ? "text-red-700 dark:text-red-400 line-through" : "text-slate-700 dark:text-slate-300"}`}>
           {node.name}
         </span>
       </label>
@@ -150,9 +120,6 @@ export default function RepoFileTree({
     });
   }, []);
 
-  const finePointer = useSyncExternalStore(subscribeFinePointer, getFinePointer, getFinePointerOnServer);
-  const rowHeight = finePointer ? ROW_HEIGHT_FINE : ROW_HEIGHT_TOUCH;
-
   // Only the index of the first visible row is state, so scrolling re-renders
   // when a new row reaches the top and not on every pixel.
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -161,33 +128,30 @@ export default function RepoFileTree({
 
   const onScroll = useCallback(() => {
     const el = scrollRef.current;
-    if (el) setFirstRow(Math.floor(el.scrollTop / rowHeight));
-  }, [rowHeight]);
+    if (el) setFirstRow(Math.floor(el.scrollTop / ROW_HEIGHT));
+  }, []);
 
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     setViewport(el.clientHeight || DEFAULT_VIEWPORT);
-    setFirstRow(Math.floor(el.scrollTop / rowHeight));
+    setFirstRow(Math.floor(el.scrollTop / ROW_HEIGHT));
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => setViewport(el.clientHeight || DEFAULT_VIEWPORT));
     observer.observe(el);
     return () => observer.disconnect();
-  }, [rowHeight]);
+  }, []);
 
-  const { start, end } = visibleRange(firstRow, viewport, rowHeight, rows.length, OVERSCAN);
+  const { start, end } = visibleRange(firstRow, viewport, ROW_HEIGHT, rows.length, OVERSCAN);
 
   return (
     <div
       ref={scrollRef}
       onScroll={onScroll}
-      // The guide line sits under the parent's chevron centre: --ztg-ml is the
-      // indent of a level (20px on touch, 16px with a mouse) and --ztg-step is
-      // that plus the 1px line and 8px of padding, i.e. how far each level moves in.
-      className="max-h-96 overflow-y-auto custom-scrollbar p-1 mb-3 [--ztg-ml:1.25rem] [--ztg-step:1.8125rem] pointer-fine:[--ztg-ml:1rem] pointer-fine:[--ztg-step:1.5625rem]"
+      className="max-h-96 overflow-y-auto custom-scrollbar p-1 mb-3"
     >
-      <div role="list" aria-label="Repository files" style={{ height: rows.length * rowHeight, position: "relative" }}>
-        <div style={{ transform: `translateY(${start * rowHeight}px)` }}>
+      <div role="list" aria-label="Repository files" style={{ height: rows.length * ROW_HEIGHT, position: "relative" }}>
+        <div style={{ transform: `translateY(${start * ROW_HEIGHT}px)` }}>
           {rows.slice(start, end).map(({ node, depth }, i) => (
             <Row
               key={node.path}

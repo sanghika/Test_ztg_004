@@ -55,10 +55,11 @@ class PublicRoutes(unittest.TestCase):
         page = self.browser.new_page(viewport={"width": 1280, "height": 550})
         self.addCleanup(page.close)
         page.goto(f"{ORIGIN}/")
+        expect(page.get_by_role("button", name="Connect GitHub")).to_be_visible()
         footer = page.get_by_role("navigation", name="Footer")
         faq = footer.get_by_role("link", name="FAQ")
         faq.scroll_into_view_if_needed()
-        page.wait_for_function("scrollY > 0")
+        page.wait_for_function("() => scrollY > 0")
         previous_scroll = page.evaluate("scrollY")
         schema = page.locator('head script[type="application/ld+json"]')
         expect(schema).to_have_count(1)
@@ -80,13 +81,22 @@ class PublicRoutes(unittest.TestCase):
     def test_uploader_loads_only_when_navigating_to_home(self):
         page = self.browser.new_page()
         self.addCleanup(page.close)
+        page_errors = []
+        page.on("pageerror", lambda error: page_errors.append(str(error)))
         page.goto(f"{ORIGIN}/faq")
         self.assertFalse(page.evaluate(
             "performance.getEntriesByType('resource').some(entry => entry.name.includes('/ZipUploader-'))"
         ))
         page.evaluate("window.startedOnFaq = true")
-        with page.expect_response("**/assets/ZipUploader-*.js"):
-            page.get_by_role("link", name="ZiptoGit", exact=True).click()
+        pending = []
+        pattern = "**/assets/ZipUploader-*.js"
+        page.route(pattern, lambda route: pending.append(route))
+        page.get_by_role("link", name="ZiptoGit", exact=True).click()
+        expect(page.get_by_role("status")).to_have_text("Loading uploader…")
+        expect(page.get_by_role("heading", name="Frequently asked questions")).to_have_count(0)
+        with page.expect_response(pattern):
+            pending[0].continue_()
+        page.unroute(pattern)
         heading = page.get_by_role("heading", name="Upload a ZIP file to GitHub")
         expect(heading).to_be_focused()
         expect(page.get_by_role("button", name="Connect GitHub")).to_be_visible()
@@ -95,6 +105,8 @@ class PublicRoutes(unittest.TestCase):
         page.reload()
         self.assertEqual(1, page.locator('link[rel="modulepreload"][href*="/ZipUploader-"]').count())
         expect(heading).to_be_visible()
+        expect(page.get_by_role("button", name="Dark mode")).to_be_visible()
+        self.assertEqual([], page_errors)
 
     def test_production_content_policy_allows_startup_and_blocks_framing(self):
         page = self.browser.new_page(color_scheme="dark", viewport={"width": 1280, "height": 800})
@@ -115,7 +127,7 @@ class PublicRoutes(unittest.TestCase):
         self.assertEqual(2, scripts.count("'sha256-"))
         self.assertNotIn("'unsafe-inline'", scripts)
         expect(page.locator("html")).to_have_class("dark")
-        page.get_by_role("button", name="Switch to light mode").click()
+        page.get_by_role("button", name="Dark mode", pressed=True).click()
         expect(page.locator("html")).to_have_class("")
         self.assertEqual([], page.evaluate("window.policyViolations"))
 
@@ -141,7 +153,7 @@ class PublicRoutes(unittest.TestCase):
         with page.expect_navigation():
             page.get_by_role("button", name="Reload page").click()
         expect(page.get_by_role("heading", name="Upload a ZIP file to GitHub")).to_be_visible()
-        page.get_by_role("button", name="Switch to dark mode").click()
+        page.get_by_role("button", name="Dark mode", pressed=False).click()
         expect(page.locator("html")).to_have_class("dark")
 
     def test_mobile_escape_returns_focus_to_menu_button(self):
