@@ -99,6 +99,29 @@ class PublicRoutes(unittest.TestCase):
         self.assertEqual(len(urls), len(titles))
         self.assertEqual(len(urls), len(descriptions))
 
+    def test_agent_discovery_uses_public_canonical_guides(self):
+        context = self.browser.new_context(java_script_enabled=False)
+        self.addCleanup(context.close)
+        robots = context.request.get(ORIGIN + "/robots.txt").text()
+        self.assertIn("User-agent: OAI-SearchBot", robots)
+        self.assertEqual(2, robots.count("Disallow: /api/"))
+        llms = context.request.get(ORIGIN + "/llms.txt")
+        self.assertEqual(200, llms.status)
+        self.assertTrue(llms.text().startswith("# ZiptoGit\n\n> "))
+        for path in ["/", "/upload-zip-to-github", "/upload-to-github-from-phone",
+                     "/google-ai-studio-to-github", "/bulk-delete-github-files"]:
+            with self.subTest(path=path):
+                if path != "/":
+                    self.assertIn("https://ziptogit.in" + path + ")", llms.text())
+                html = context.request.get(ORIGIN + path)
+                markdown = context.request.get(ORIGIN + ("/index" if path == "/" else path) + ".md")
+                self.assertEqual(200, markdown.status)
+                self.assertIn("text/markdown", markdown.headers["content-type"])
+                self.assertIn("https://ziptogit.in" + path + ")", markdown.text())
+                self.assertEqual(html.headers["content-security-policy"], markdown.headers["content-security-policy"])
+                self.assertEqual(html.headers["strict-transport-security"], markdown.headers["strict-transport-security"])
+                self.assertEqual("DENY", markdown.headers["x-frame-options"])
+
     def test_metadata_scroll_and_focus_follow_navigation(self):
         page = self.browser.new_page(viewport={"width": 1280, "height": 550})
         self.addCleanup(page.close)
@@ -113,19 +136,37 @@ class PublicRoutes(unittest.TestCase):
         expect(schema).to_have_count(1)
         self.assertIn("WebSite", [node["@type"] for node in json.loads(schema.text_content())["@graph"]])
         faq.click()
-        expect(page).to_have_title("GitHub ZIP uploads: limits, permissions and pricing | ZiptoGit")
+        expect(page).to_have_title("GitHub ZIP Upload Limits and Permissions | ZiptoGit")
         faq_nodes = json.loads(schema.text_content())["@graph"]
         self.assertIn("https://ziptogit.in/faq#page", [node["@id"] for node in faq_nodes])
         expect(page.get_by_role("heading", level=1)).to_be_focused()
         self.assertEqual(0, page.evaluate("scrollY"))
         expect(page.locator('link[rel="canonical"]')).to_have_attribute("href", "https://ziptogit.in/faq")
-        expect(page.locator('meta[property="og:title"]')).to_have_attribute("content", "GitHub ZIP uploads: limits, permissions and pricing | ZiptoGit")
+        expect(page.locator('meta[property="og:title"]')).to_have_attribute("content", "GitHub ZIP Upload Limits and Permissions | ZiptoGit")
         expect(page.locator('meta[name="twitter:description"]')).to_have_attribute("content",
             "Find out what you can upload to GitHub with ZiptoGit, how much it costs, and which permissions it requests for public and private repositories.")
         page.go_back()
         expect(page).to_have_title("Upload extracted ZIP files to GitHub | ZiptoGit")
         expect(schema).to_have_count(1)
         self.assertEqual(previous_scroll, page.evaluate("scrollY"))
+
+    def test_slow_initial_uploader_keeps_prerendered_home_visible(self):
+        page = self.browser.new_page(viewport={"width": 390, "height": 844}, color_scheme="light")
+        self.addCleanup(page.close)
+        pending = []
+        pattern = "**/assets/ZipUploader-*.js"
+        page.route(pattern, lambda route: pending.append(route))
+        page.goto(f"{ORIGIN}/", wait_until="commit")
+        heading = page.get_by_role("heading", level=1)
+        expect(heading).to_be_visible()
+        page.wait_for_function("() => document.querySelector('#root[data-prerendered] h1')")
+        expect(page.get_by_text("Loading uploader…", exact=True)).to_have_count(0)
+        self.assertTrue(pending)
+        with page.expect_response(pattern):
+            pending[0].continue_()
+        expect(heading).to_be_visible()
+        page.get_by_role("button", name="Dark mode", pressed=False).click()
+        expect(page.locator("html")).to_have_class("dark")
 
     def test_uploader_loads_only_when_navigating_to_home(self):
         page = self.browser.new_page()

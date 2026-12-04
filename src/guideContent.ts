@@ -7,6 +7,7 @@ export interface Question { q: string; a: string }
 interface Guide {
   path: string;
   heading: string;
+  searchTitle: string;
   linkLabel: string;
   description: string;
   steps: string[];
@@ -16,6 +17,7 @@ interface Guide {
 export const guides = {
   zip: {
     linkLabel: "Upload a ZIP",
+    searchTitle: "How to Upload a ZIP File to GitHub",
     path: "/upload-zip-to-github",
     heading: "How to upload a ZIP file to GitHub",
     description: "Extract a ZIP in your browser and commit its files and folders to a GitHub repository. See how nested paths, updates and upload limits work.",
@@ -31,6 +33,7 @@ export const guides = {
   },
   phone: {
     linkLabel: "Upload from a phone",
+    searchTitle: "Upload Files to GitHub From Your Phone",
     path: "/upload-to-github-from-phone",
     heading: "How to upload files to GitHub from your phone",
     description: "Choose a ZIP on Android or iPhone and commit its extracted files to a public or private GitHub repository from your mobile browser.",
@@ -48,6 +51,7 @@ export const guides = {
   studio: {
     linkLabel: "Upload a Google AI Studio export",
     path: "/google-ai-studio-to-github",
+    searchTitle: "Upload a Google AI Studio ZIP to GitHub",
     heading: "How to upload a Google AI Studio project to GitHub",
     description: "Move a Google AI Studio export ZIP into a GitHub repository. Check the project files, review secret scan warnings and verify the resulting commit.",
     steps: [
@@ -64,6 +68,7 @@ export const guides = {
   bulk: {
     linkLabel: "Delete files in bulk",
     path: "/bulk-delete-github-files",
+    searchTitle: "Bulk Delete GitHub Files Without Git",
     heading: "How to delete multiple files on GitHub without Git",
     description: "Select files across directories or remove a folder from a GitHub repository in one browser-based commit. Review the paths and verify the change.",
     steps: [
