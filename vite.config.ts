@@ -1,11 +1,12 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import { discoveryAssets } from "./scripts/discoveryAssets";
 import {defineConfig} from 'vite';
 
 export default defineConfig(({isSsrBuild}) => {
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), !isSsrBuild && discoveryAssets()],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

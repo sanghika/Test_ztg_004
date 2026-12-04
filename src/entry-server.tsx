@@ -5,6 +5,7 @@ import { StaticRouter } from "react-router-dom";
 import { AppRoutes } from "./App.tsx";
 import ZipUploader from "./ZipUploader.tsx";
 
+export { pageSchema, SCHEMA_ID } from "./pageSchema";
 export { HOME_HEADING, PRERENDER_ROUTES, SITE_ORIGIN } from "./routes.ts";
 
 /** HTML for the app at `url`, to go inside <div id="root">. */

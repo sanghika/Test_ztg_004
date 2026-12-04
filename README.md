@@ -52,7 +52,7 @@ To inspect event parameters in GA4 reports, register `metric_name`, `metric_rati
 
 ## First paint
 
-`npm run build` prerenders the home page (signed-out hero) and the content pages (`/how-it-works`, `/faq`, `/privacy`, `/terms`, `/contact`) to static HTML, so the page's `<h1>` is in the HTML itself and paints without waiting for JS or an API call.
+`npm run build` prerenders the home page (signed-out hero) and every public route registered in `src/routes.ts` to static HTML, so the page's `<h1>` is in the HTML itself and paints without waiting for JS or an API call. Guide content in `src/guideContent.ts` supplies the guide routes, visible instructions and structured data. The client build emits `sitemap.xml` and `robots.txt` from the route registry.
 
 - `vite build` builds the client; `vite build --ssr` builds `src/entry-server.tsx`; `scripts/prerender.mjs` writes `dist/index.html`, `dist/<page>/index.html` and `dist/404.html` for unknown page URLs. Pages and their titles/descriptions are listed in `src/routes.ts`.
 - `server.ts` serves those files; the browser hydrates them (`src/main.tsx`). Anything rendered during prerender must not read `window`/`document`/`localStorage` while rendering, and must render the same on first client render as on the server (see `useTheme` and `useMediaQuery` in `src/App.tsx`).

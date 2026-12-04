@@ -735,15 +735,17 @@ export async function createApp() {
     // was run) the index is empty and everything below works as before.
     const precompressed = scanPrecompressed(distPath);
     const sendOptions = { root: distPath, cacheControl: cacheControlFor };
-    const shellFile = path.join(distPath, "index.html");
     const pageFiles = new Map(PRERENDER_ROUTES.map((page) => {
       const file = page.noindex ? path.join(distPath, "404.html") : path.join(distPath, page.path, "index.html");
-      return [page.path, fs.existsSync(file) ? file : shellFile];
+      return [page.path, fs.existsSync(file) ? file : undefined];
     }));
-    const notFoundPage = pageFiles.get(NOT_FOUND_PAGE.path)!;
+    const notFoundPage = pageFiles.get(NOT_FOUND_PAGE.path);
 
-    const sendPage = (req: express.Request, res: express.Response, file: string) => {
+    const sendPage = (req: express.Request, res: express.Response, file: string | undefined) => {
       res.setHeader("Cache-Control", "no-cache");
+      if (!file) {
+        return res.status(503).setHeader("Retry-After", "60").type("text/plain").send("Page temporarily unavailable");
+      }
       const copies = precompressed.byFile.get(file);
       const sendPlain = () => res.sendFile(file);
       if (!copies || !sendPrecompressed(req, res, copies, sendOptions, sendPlain)) sendPlain();
@@ -794,7 +796,7 @@ export async function createApp() {
       const page = findPublicPage(req.path);
       if (page) {
         if (req.path !== page.path) return redirectToPage(req, res, page.path);
-        return sendPage(req, res, pageFiles.get(page.path)!);
+        return sendPage(req, res, pageFiles.get(page.path));
       }
       // Keep missing asset and API responses out of the HTML error page.
       if (req.path.startsWith("/api/") || (hasFileExtension(req.path) && !/\.html?$/i.test(req.path))) {
