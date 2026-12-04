@@ -84,6 +84,7 @@ class DashboardRaces(unittest.TestCase):
 
         page.route("**/api/upload/commit", record_commit)
         page.goto(ORIGIN)
+        page.get_by_role("combobox", name="Repository").select_option("demo/first")
         picker = page.locator("input[type=file][accept]")
         picker.set_input_files(archive("first"))
         page.wait_for_function("window.firstZipStarted")
@@ -110,6 +111,7 @@ class DashboardRaces(unittest.TestCase):
         page.route("**/api/repo-tree?*", tree)
         page.route("**/api/delete-paths", lambda route: pending.append(route))
         page.goto(ORIGIN)
+        page.get_by_role("combobox", name="Repository").select_option("demo/first")
         page.get_by_role("button", name="Manage files").click()
         page.get_by_text("first.md", exact=True).click()
         delete = page.get_by_role("button", name="Delete 1 selected")
@@ -121,8 +123,7 @@ class DashboardRaces(unittest.TestCase):
         pending[0].fulfill(content_type="application/x-ndjson", body='{"done":true,"commit":{"sha":"committed"}}\n')
         # Re-enabling this selection means the pending deletion has settled.
         expect(delete).to_be_enabled()
-        expect(page.get_by_text("second.md", exact=True)).to_be_visible()
-        expect(page.get_by_role("checkbox")).to_be_checked()
+        expect(page.get_by_role("checkbox", name="second.md")).to_be_checked()
         expect(page.get_by_text("first.md", exact=True)).to_have_count(0)
         expect(page.get_by_text("Deleted 1 item(s) successfully.")).to_have_count(0)
 
@@ -151,8 +152,13 @@ class DashboardRaces(unittest.TestCase):
         expect(picker.locator("option[value='company/site']")).to_have_text("company/site")
         picker.select_option("company/site")
         expect(page.get_by_role("heading", name="Files in company/site")).to_be_visible()
-        page.get_by_role("button", name="Delete repository…").click()
+        trigger = page.get_by_role("button", name="Delete repository…")
+        trigger.press("Enter")
         confirmation = page.get_by_role("textbox", name="Full repository name to confirm deletion")
+        expect(confirmation).to_be_focused()
+        page.get_by_role("button", name="Cancel", exact=True).press("Enter")
+        expect(trigger).to_be_focused()
+        trigger.press("Enter")
         delete = page.get_by_role("button", name="Delete forever")
         for wrong_name in ["site", "personal/site"]:
             confirmation.fill(wrong_name)
@@ -241,6 +247,7 @@ class DashboardRaces(unittest.TestCase):
 
         page.route("**/api/upload/*", upload)
         page.goto(ORIGIN)
+        page.get_by_role("combobox", name="Repository").select_option("demo/first")
         page.locator("input[type=file][accept]").set_input_files({
             "name": "large.zip", "mimeType": "application/zip", "buffer": buffer.getvalue()
         })
@@ -267,6 +274,7 @@ class DashboardRaces(unittest.TestCase):
         with zipfile.ZipFile(buffer, "w") as zipped:
             zipped.writestr(".env", "EXAMPLE=local")
         page.goto(ORIGIN)
+        page.get_by_role("combobox", name="Repository").select_option("demo/first")
         page.locator("input[type=file][accept]").set_input_files({
             "name": "excluded.zip", "mimeType": "application/zip", "buffer": buffer.getvalue()
         })
@@ -280,6 +288,7 @@ class DashboardRaces(unittest.TestCase):
             "tree": [{"type": "blob", "path": "README.md", "sha": "a" * 40}], "truncated": False
         }))
         page.goto(ORIGIN)
+        page.get_by_role("combobox", name="Repository").select_option("demo/first")
         page.get_by_role("button", name="Manage files").click()
         expect(page.get_by_role("alert")).to_contain_text("Couldn’t open the file list.")
         expect(page.get_by_role("button", name="Reload page")).to_be_visible()
@@ -301,8 +310,57 @@ class DashboardRaces(unittest.TestCase):
         expect(page.get_by_role("heading", name="Couldn’t load your GitHub account")).to_be_visible()
         expect(page.get_by_role("button", name="Connect GitHub")).to_have_count(0)
         page.get_by_role("button", name="Retry loading account").click()
-        expect(page.get_by_role("combobox", name="Repository")).to_have_value("demo/first")
+        expect(page.get_by_role("combobox", name="Repository")).to_have_value("")
         self.assertEqual(1, len(failures))
+
+    def test_repository_search_preserves_explicit_destination_and_loads_more_results(self):
+        page = self.page
+        repos = [
+            {"id": i, "name": f"project-{i}", "full_name": f"demo/project-{i}", "default_branch": "main"}
+            for i in range(1, 101)
+        ]
+        page.route("**/api/bootstrap", lambda route: route.fulfill(json={
+            "user": {"login": "demo", "avatar_url": ""}, "repos": repos, "nextPage": 2
+        }))
+        page.route("**/api/repos?page=2", lambda route: route.fulfill(json={
+            "repos": [{"id": 101, "name": "archive", "full_name": "demo/archive"}], "nextPage": None
+        }))
+        page.goto(ORIGIN)
+        picker = page.get_by_role("combobox", name="Repository")
+        search = page.get_by_role("searchbox", name="Search loaded repositories")
+        expect(picker).to_have_value("")
+        search.fill("project-100")
+        expect(picker.locator("option")).to_have_count(2)
+        picker.select_option("demo/project-100")
+        search.fill("archive")
+        expect(picker).to_have_value("demo/project-100")
+        page.get_by_role("button", name="Load more repositories").click()
+        expect(picker.get_by_role("option", name="demo/archive")).to_have_count(1)
+        picker.select_option("demo/archive")
+        expect(page.get_by_role("region", name="Push files").get_by_text("demo/archive")).to_be_visible()
+
+    def test_deep_file_selection_keeps_names_and_paths_visible(self):
+        page = self.page
+        folders = ["/".join(["root"] + [f"nested{i}" for i in range(depth)]) for depth in range(10)]
+        paths = [f"{folders[-1]}/index.ts", "other/index.ts"]
+        tree = [
+            {"type": kind, "path": path, "sha": "a" * 40}
+            for kind, names in [("tree", [*folders, "other"]), ("blob", paths)]
+            for path in names
+        ]
+        page.route("**/api/repo-tree?*", lambda route: route.fulfill(json={"tree": tree, "truncated": False}))
+        page.goto(ORIGIN)
+        page.get_by_role("button", name="Manage files").click()
+        page.get_by_role("combobox", name="Repository").select_option("demo/first")
+        deep_file = page.get_by_role("checkbox", name=paths[0], exact=True)
+        expect(deep_file).to_have_count(1)
+        expect(page.get_by_role("checkbox", name=paths[1], exact=True)).to_have_count(1)
+        name = deep_file.locator("..").get_by_text("index.ts", exact=True)
+        self.assertGreater(name.evaluate("node => node.clientWidth"), 50)
+        chevron = page.get_by_role("button", name="Collapse root folder")
+        self.assertEqual(44, chevron.bounding_box()["height"])
+        deep_file.check()
+        expect(page.get_by_role("region", name="Selection for deletion").get_by_text(paths[0], exact=True)).to_be_visible()
 
     def test_repository_picker_is_locked_until_creation_finishes(self):
         page = self.page
@@ -310,7 +368,7 @@ class DashboardRaces(unittest.TestCase):
         page.route("**/api/repos", lambda route: pending.append(route))
         page.goto(ORIGIN)
         picker = page.get_by_role("combobox", name="Repository")
-        picker.select_option("__create_new_repo__")
+        page.get_by_role("button", name="New repository", exact=True).click()
         page.get_by_role("textbox", name="New repository name").fill("new-repo")
         with page.expect_request("**/api/repos"):
             page.get_by_role("button", name="Create repository", exact=True).click()

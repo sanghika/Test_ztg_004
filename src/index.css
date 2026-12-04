@@ -372,6 +372,15 @@
   .elevation-raised {
     box-shadow: var(--elevation-raised);
   }
+  .repo-file-row::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: var(--file-indent);
+    background: repeating-linear-gradient(to right, var(--color-edge-subtle) 0 1px, transparent 1px 1rem);
+    pointer-events: none;
+  }
   .custom-scrollbar {
     scrollbar-width: thin;
     scrollbar-color: var(--scrollbar-thumb) transparent;

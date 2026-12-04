@@ -293,9 +293,9 @@ export default function ZipUploader() {
         ZiptoGit commits the files inside a ZIP to GitHub from your phone or computer. Create a repository, update an existing one, or browse and delete selected files from your browser.
       </p>
       <div className="w-full flex flex-col [&>button]:w-full lg:w-auto lg:block lg:[&>button]:w-auto">{connectButton}</div>
-      <nav aria-label="GitHub guides" className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm">
-        <Link to="/upload-to-github-from-phone" className="underline">Upload from a phone</Link>
-        <Link to="/delete-multiple-files-on-github" className="underline">Delete files in bulk</Link>
+      <nav aria-label="GitHub guides" className="mt-4 flex flex-wrap gap-x-4 text-sm">
+        <Link to="/upload-to-github-from-phone" className="inline-flex min-h-11 items-center underline">Upload from a phone</Link>
+        <Link to="/delete-multiple-files-on-github" className="inline-flex min-h-11 items-center underline">Delete files in bulk</Link>
       </nav>
       {errorMsg && <div className="w-full"><Alert variant="error" className="mt-3">{errorMsg}</Alert></div>}
       <p className="mt-6 flex items-start gap-2 text-sm text-muted max-w-copy">

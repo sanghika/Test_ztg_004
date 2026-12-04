@@ -27,7 +27,7 @@ class RepoFileTreeErrorBoundary extends Component<{ children: React.ReactNode },
     return (
       <Alert variant="error" className="mb-3">
         <p>Couldn’t open the file list.</p>
-        <button type="button" className="mt-2 underline" onClick={() => window.location.reload()}>
+        <button type="button" className="mt-2 inline-flex min-h-11 items-center underline" onClick={() => window.location.reload()}>
           Reload page
         </button>
       </Alert>
@@ -37,9 +37,7 @@ class RepoFileTreeErrorBoundary extends Component<{ children: React.ReactNode },
 
 type UploadSource = { kind: "zip" | "folder"; name: string };
 
-// Sentinel value for the "Create new repository" option in the repo <select>.
-// Never a real full_name, so it can't collide with an actual repo.
-const CREATE_NEW_REPO_VALUE = "__create_new_repo__";
+const REPOSITORY_SEARCH_THRESHOLD = 20;
 
 // Suggest a name based on the repositories loaded in the picker.
 function suggestRepoName(existingRepos: RepoSummary[]): string {
@@ -188,7 +186,8 @@ export default function Dashboard({
   const [isLoadingMoreRepos, setIsLoadingMoreRepos] = useState(false);
   const [repoListError, setRepoListError] = useState<string | null>(null);
   const repoPageRequest = useRef<AbortController | null>(null);
-  const [selectedRepoFullId, setSelectedRepoFullId] = useState(firstPage[0]?.full_name ?? "");
+  const [selectedRepoFullId, setSelectedRepoFullId] = useState(firstPage.length === 1 && nextPage === null ? firstPage[0].full_name : "");
+  const [repoSearch, setRepoSearch] = useState("");;
   // The default branch comes with the repository list, and passing it to the
   // file-tree request saves the server two GitHub round trips. A ref, so the
   // tree effect reads the current list without re-running every time another
@@ -203,6 +202,7 @@ export default function Dashboard({
   const [newRepoName, setNewRepoName] = useState("");
   const [newRepoIsPrivate, setNewRepoIsPrivate] = useState(false); // defaults to public
   const [isSubmittingNewRepo, setIsSubmittingNewRepo] = useState(false);
+  const [repoNameError, setRepoNameError] = useState<string | null>(null);
   const [createRepoErrorMsg, setCreateRepoErrorMsg] = useState<string | null>(null);
 
   // Tracks whichever source is currently loaded — a ZIP file or a picked/dropped
@@ -253,12 +253,28 @@ export default function Dashboard({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
   const repoSelectRef = useRef<HTMLSelectElement>(null);
+  const newRepoNameRef = useRef<HTMLInputElement>(null);
+  const deleteRepoTriggerRef = useRef<HTMLButtonElement>(null);
+  const deleteRepoInputRef = useRef<HTMLInputElement>(null);
+  const pendingFocus = useRef<"name" | "picker" | "delete-input" | "delete-trigger" | null>(null);
+
+  useLayoutEffect(() => {
+    const target = pendingFocus.current;
+    pendingFocus.current = null;
+    if (target === "name") newRepoNameRef.current?.focus();
+    if (target === "picker") repoSelectRef.current?.focus();
+    if (target === "delete-input") deleteRepoInputRef.current?.focus();
+    if (target === "delete-trigger") deleteRepoTriggerRef.current?.focus();
+  }, [isCreatingRepo, showDeleteRepoConfirm]);
 
   // Ids that tie visible labels to their controls and regions.
   const repoSelectId = useId();
   const repoLabelId = useId();
   const filesLabelId = useId();
   const newRepoNameId = useId();
+  const repoNameErrorId = useId();
+  const repoSearchId = useId();
+  const repoSearchStatusId = useId();
   const deleteConfirmHintId = useId();
 
   const canLoadMoreRepos = !isLoadingMoreRepos && !isUploading && !isCreatingRepo && !isSubmittingNewRepo && !isDeletingRepo;
@@ -314,48 +330,47 @@ export default function Dashboard({
     setDeleteRepoErrorMsg(null);
   };
 
+  const openCreateRepo = () => {
+    setCreateRepoErrorMsg(null);
+    setRepoNameError(null);
+    setNewRepoName(suggestRepoName(repos));
+    setNewRepoIsPrivate(false);
+    pendingFocus.current = "name";
+    setIsCreatingRepo(true);
+    resetRepoScopedState();
+  };
+
   const handleRepoSelectChange = (value: string) => {
-    if (value === CREATE_NEW_REPO_VALUE) {
-      setCreateRepoErrorMsg(null);
-      setNewRepoName(suggestRepoName(repos));
-      setNewRepoIsPrivate(false);
-      setIsCreatingRepo(true);
-      // The "create new repo" panel replaces the repo-scoped view entirely,
-      // so anything tied to the previously-selected repo (an open file
-      // manager, its loaded tree, a leftover secret-scan warning) needs to
-      // be cleared here too — otherwise it stays visible behind/after the
-      // panel closes, looking like stale or broken state.
-      resetRepoScopedState();
-      return;
-    }
-    setIsCreatingRepo(false);
     setSelectedRepoFullId(value);
     resetRepoScopedState();
   };
 
   const handleCancelCreateRepo = () => {
+    pendingFocus.current = "picker";
     setIsCreatingRepo(false);
-    setCreateRepoErrorMsg(null);
   };
 
   const handleCreateRepo = async () => {
     if (isSubmittingNewRepo) return;
     const name = newRepoName.trim();
+    setCreateRepoErrorMsg(null);
     if (!name) {
-      setCreateRepoErrorMsg("Please enter a repository name.");
+      setRepoNameError("Please enter a repository name.");
       return;
     }
     if (!REPO_NAME_PATTERN.test(name)) {
-      setCreateRepoErrorMsg("Repository names can only contain letters, numbers, periods, hyphens and underscores.");
+      setRepoNameError("Repository names can only contain letters, numbers, periods, hyphens and underscores.");
       return;
     }
     setIsSubmittingNewRepo(true);
-    setCreateRepoErrorMsg(null);
+    setRepoNameError(null);
     try {
       const repo = await createRepository(name, newRepoIsPrivate);
       trackEvent("repo_created", { is_private: newRepoIsPrivate });
       setRepos((prev) => mergeRepos([repo], prev));
+      setRepoSearch("");
       setSelectedRepoFullId(repo.full_name);
+      pendingFocus.current = "picker";
       resetRepoScopedState();
       setIsCreatingRepo(false);
     } catch (err: any) {
@@ -709,7 +724,7 @@ export default function Dashboard({
   };
   const viewTitle = VIEWS.find((v) => v.id === view)!.label;
   const pushPct =
-    uploadProgress.total > 0 ? Math.min(100, Math.round((uploadProgress.current / uploadProgress.total) * 100)) : 0;
+    uploadProgress.total > 0 ? Math.min(100, Math.round((uploadProgress.current / uploadProgress.total) * 100)) : undefined;
 
   // Why the main button is disabled, in words, so it is never a dead end.
   const pushBlocker = isUploading
@@ -762,41 +777,74 @@ export default function Dashboard({
   // ---------------------------------------------------------------------------
   // Repository picker (select + inline "create new"), shared by both views
   // ---------------------------------------------------------------------------
-  const repoOptions = useMemo(() => repos.map((repo) => (
-    <option key={repo.id} value={repo.full_name}>{repo.full_name}</option>
-  )), [repos]);
+  const showRepoSearch = repos.length >= REPOSITORY_SEARCH_THRESHOLD || nextRepoPage !== null;
+  const repoQuery = repoSearch.trim().toLowerCase();
+  const matchingRepos = useMemo(
+    () => repos.filter((repo) => repo.full_name.toLowerCase().includes(repoQuery)),
+    [repos, repoQuery]
+  );
+  const selectedOutsideSearch = selectedRepoFullId !== "" && !matchingRepos.some((repo) => repo.full_name === selectedRepoFullId);
+  const repoPickerDisabled = isUploading || isDeletingRepo || isCreatingRepo;
 
   const repoPicker = (
     <>
+      {showRepoSearch && !isCreatingRepo && (
+        <div className="mb-3">
+          <label htmlFor={repoSearchId} className="mb-1 block text-sm text-muted">Search loaded repositories</label>
+          <input
+            id={repoSearchId}
+            type="search"
+            value={repoSearch}
+            disabled={repoPickerDisabled}
+            onChange={(event) => setRepoSearch(event.target.value)}
+            aria-controls={repoSelectId}
+            aria-describedby={repoSearchStatusId}
+            className={`${FIELD} border border-field`}
+          />
+          <p id={repoSearchStatusId} role="status" className="mt-1 text-sm text-muted">
+            {repoQuery ? `${matchingRepos.length} matching of ${repos.length} loaded repositories.` : `${repos.length} repositories loaded.`}
+          </p>
+        </div>
+      )}
       <div className="relative">
         <select
           ref={repoSelectRef}
           id={repoSelectId}
           aria-labelledby={repoLabelId}
-          value={isCreatingRepo ? CREATE_NEW_REPO_VALUE : (selectedRepoFullId || "")}
+          value={selectedRepoFullId}
           onChange={(e) => handleRepoSelectChange(e.target.value)}
           className={`${FIELD} border border-field appearance-none cursor-pointer transition-colors dark:[color-scheme:dark]`}
-          disabled={isUploading || isDeletingRepo || isSubmittingNewRepo}
+          disabled={repoPickerDisabled}
         >
           <option value="" disabled>Choose a repository…</option>
-          {repoOptions}
-          <option value={CREATE_NEW_REPO_VALUE}>+ Create new repository</option>
+          {selectedOutsideSearch && <option value={selectedRepoFullId}>{selectedRepoFullId} (selected)</option>}
+          {matchingRepos.map((repo) => (
+            <option key={repo.id} value={repo.full_name}>{repo.full_name}</option>
+          ))}
         </select>
         <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-muted">
           <ChevronDown className="w-4 h-4" />
         </div>
       </div>
-      {nextRepoPage !== null && !isCreatingRepo && (
-        <button
-          type="button"
-          onClick={loadMoreRepos}
-          disabled={!canLoadMoreRepos}
-          aria-controls={repoSelectId}
-          aria-busy={isLoadingMoreRepos}
-          className={`${BTN} ${BTN_SECONDARY} mt-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed`}
-        >
-          {isLoadingMoreRepos ? "Loading repositories…" : repoListError ? "Retry loading repositories" : "Load more repositories"}
-        </button>
+      {!isCreatingRepo && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button type="button" onClick={openCreateRepo} disabled={repoPickerDisabled}
+            className={`${BTN} ${BTN_SECONDARY} text-sm disabled:opacity-50`}>
+            <Plus className="h-4 w-4" /> New repository
+          </button>
+          {nextRepoPage !== null && (
+            <button
+              type="button"
+              onClick={loadMoreRepos}
+              disabled={!canLoadMoreRepos}
+              aria-controls={repoSelectId}
+              aria-busy={isLoadingMoreRepos}
+              className={`${BTN} ${BTN_SECONDARY} text-sm disabled:opacity-50 disabled:cursor-not-allowed`}
+            >
+              {isLoadingMoreRepos ? "Loading repositories…" : repoListError ? "Retry loading repositories" : "Load more repositories"}
+            </button>
+          )}
+        </div>
       )}
       {repoListError && <Alert variant="error" className="mt-2">{repoListError}</Alert>}
 
@@ -807,14 +855,21 @@ export default function Dashboard({
           </label>
           <input
             id={newRepoNameId}
+            ref={newRepoNameRef}
             type="text"
-            aria-invalid={createRepoErrorMsg ? true : undefined}
+            aria-invalid={repoNameError ? true : undefined}
+            aria-describedby={repoNameError ? repoNameErrorId : undefined}
             value={newRepoName}
-            onChange={(e) => setNewRepoName(e.target.value)}
+            onChange={(event) => {
+              setNewRepoName(event.target.value);
+              setRepoNameError(null);
+            }}
             disabled={isSubmittingNewRepo}
             placeholder="ziptogit.in_new1"
             className={`${FIELD} border border-field font-mono placeholder:text-muted mb-3`}
           />
+
+          {repoNameError && <Alert variant="error" className="mb-3"><span id={repoNameErrorId}>{repoNameError}</span></Alert>}
 
           <div role="group" aria-label="Visibility" className="flex items-center gap-2 mb-4">
             <button
@@ -1011,6 +1066,7 @@ export default function Dashboard({
           </ul>
         </Alert>
       )}
+      {repoReady && <p className="mb-2 break-all text-sm text-muted">Destination <strong className="text-ink dark:text-white">{selectedRepoFullId}</strong></p>}
       <button
         type="button"
         onClick={handleUpload}
@@ -1029,14 +1085,15 @@ export default function Dashboard({
         )}
       </button>
       {isUploading && (
-        <div className="mt-4" role="progressbar" aria-label="Upload progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pushPct}>
-          <div className="h-2 rounded-full bg-tint-3 overflow-hidden">
-            <div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${pushPct}%` }} />
+        <div className="mt-4">
+          <p role="status" className="mb-2 text-sm text-muted">{uploadStatusMsg || "Starting…"}</p>
+          <div className="h-2 overflow-hidden rounded-full bg-tint-3" role="progressbar"
+            aria-label="Upload progress" aria-valuenow={pushPct}>
+            {pushPct !== undefined && (
+              <div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${pushPct}%` }} />
+            )}
           </div>
-          <p className="mt-2 text-sm text-muted flex justify-between gap-3">
-            <span className="truncate">{uploadStatusMsg || "Starting…"}</span>
-            <span className="tabular-nums">{pushPct}%</span>
-          </p>
+          {pushPct !== undefined && <p className="mt-2 text-end text-sm tabular-nums text-muted">{pushPct}%</p>}
         </div>
       )}
       {pushBlocker && (
@@ -1079,6 +1136,7 @@ export default function Dashboard({
   // ---------------------------------------------------------------------------
   // MANAGE view: browse/delete files, plus the one and only "delete repository"
   // ---------------------------------------------------------------------------
+  const repoFolderPaths = useMemo(() => new Set(repoTree.filter((entry) => entry.type === "tree").map((entry) => entry.path)), [repoTree]);
   const manageView = (
     <>
       <section className="mb-8">
@@ -1100,7 +1158,11 @@ export default function Dashboard({
             <h2 id="files-title" className={`${T.title} text-slate-900 dark:text-slate-100 mb-3 break-words`}>
               Files in {selectedRepoFullId}
             </h2>
-            <div className="border border-edge rounded-panel p-4 bg-tint-1 transition-colors">
+            <div role="status" className="text-sm">
+              {deleteSuccessMsg && <p className="mb-3 font-medium text-emerald-800 dark:text-emerald-300">{deleteSuccessMsg}</p>}
+              {isLoadingTree && <span className="sr-only">Loading repository files…</span>}
+            </div>
+            <div aria-busy={isLoadingTree} className="border border-edge rounded-panel p-4 bg-tint-1 transition-colors">
               {isLoadingTree ? (
                 <div className="flex items-center gap-2 text-sm text-muted py-4 justify-center">
                   <Loader2 className="w-4 h-4 animate-spin" /> Loading repository files…
@@ -1141,8 +1203,15 @@ export default function Dashboard({
                       <RepoFileTree entries={repoTree} selected={selectedDeletePaths} onChange={setSelectedDeletePaths} />
                     </Suspense>
                   </RepoFileTreeErrorBoundary>
-                  {deleteSuccessMsg && (
-                    <Alert variant="success" className="mb-3">{deleteSuccessMsg}</Alert>
+                  {selectedDeletePaths.size > 0 && (
+                    <section aria-label="Selection for deletion" className="mb-3 rounded-control border border-edge p-3">
+                      <p className="text-sm font-medium">Selected for deletion</p>
+                      <ul className="mt-1 max-h-28 overflow-auto break-all pl-5 text-sm list-disc">
+                        {Array.from(selectedDeletePaths, (path) => (
+                          <li key={path}>{path}{repoFolderPaths.has(path) ? " (folder and its contents)" : ""}</li>
+                        ))}
+                      </ul>
+                    </section>
                   )}
                   <button
                     type="button"
@@ -1191,7 +1260,9 @@ export default function Dashboard({
                   </p>
                   <button
                     type="button"
+                    ref={deleteRepoTriggerRef}
                     onClick={() => {
+                      pendingFocus.current = "delete-input";
                       setShowDeleteRepoConfirm(true);
                       setDeleteRepoConfirmText("");
                       setDeleteRepoErrorMsg(null);
@@ -1212,6 +1283,7 @@ export default function Dashboard({
                   </p>
                   <input
                     type="text"
+                    ref={deleteRepoInputRef}
                     aria-label="Full repository name to confirm deletion"
                     aria-describedby={deleteConfirmHintId}
                     value={deleteRepoConfirmText}
@@ -1224,6 +1296,7 @@ export default function Dashboard({
                   <div className="flex gap-2">
                     <CancelButton
                       onClick={() => {
+                        pendingFocus.current = "delete-trigger";
                         setShowDeleteRepoConfirm(false);
                         setDeleteRepoConfirmText("");
                         setDeleteRepoErrorMsg(null);
@@ -1331,7 +1404,7 @@ export default function Dashboard({
               onClick={() => setView(v)}
               className={`h-11 rounded-control text-sm font-medium transition-colors ${
                 view === v
-                  ? "bg-lift text-ink dark:text-white elevation-control"
+                  ? "bg-lift text-ink dark:text-white elevation-control underline decoration-2 underline-offset-4 decoration-primary"
                   : "text-muted hover:text-slate-900 dark:hover:text-white"
               }`}
             >

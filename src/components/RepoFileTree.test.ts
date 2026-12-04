@@ -22,8 +22,8 @@ describe("RepoFileTree", () => {
     const html = render(bigRepo(5000));
     expect(rowCount(html)).toBeLessThan(40);
     expect(rowCount(html)).toBeGreaterThan(10);
-    // ...but the scroll box is still as tall as the whole list (5,000 × 32px).
-    expect(html).toContain("height:160000px");
+    // ...but the scroll box is still as tall as the whole list (5,000 × 44px).
+    expect(html).toContain("height:220000px");
     expect(html).toContain('aria-setsize="5000"');
     // About 8 DOM nodes per row before; the page now holds a few hundred, not tens of thousands.
     expect((html.match(/<[a-z]/g) || []).length).toBeLessThan(1000);
@@ -55,13 +55,13 @@ describe("RepoFileTree", () => {
     expect((html.match(/checked=""/g) || []).length).toBe(2);
   });
 
-  it("draws one guide line per level of nesting", () => {
+  it("caps indentation and exposes full file paths", () => {
     const html = render([
       { path: "a", type: "tree", sha: "1" },
       { path: "a/b", type: "tree", sha: "2" },
       { path: "a/b/c.txt", type: "blob", sha: "3" },
     ]);
-    // a: none, a/b: one, a/b/c.txt: two.
-    expect((html.match(/bg-edge-subtle/g) || []).length).toBe(3);
+    expect(html).toContain("--file-indent:min(2rem, 22%)");
+    expect(html).toContain('aria-label="a/b/c.txt"');
   });
 });

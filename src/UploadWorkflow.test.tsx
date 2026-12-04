@@ -74,7 +74,7 @@ describe("Dashboard", () => {
       .mockResolvedValueOnce({ id: 2, name: "new-project", full_name: "demo/new-project" });
     showDashboard();
     const select = screen.getByRole<HTMLSelectElement>("combobox");
-    fireEvent.change(select, { target: { value: "__create_new_repo__" } });
+    fireEvent.click(button("New repository"));
     const name = screen.getByLabelText("New repository name");
     for (const [value, message] of [
       [" ", /enter a repository name/],
@@ -82,13 +82,14 @@ describe("Dashboard", () => {
     ] as const) {
       fireEvent.change(name, { target: { value } });
       fireEvent.click(button("Create repository"));
-      expect(screen.getByText(message)).toBeTruthy();
+      expect(screen.getByText(message).id).toBe(name.getAttribute("aria-describedby"));
     }
     expect(github.createRepository).not.toHaveBeenCalled();
     fireEvent.change(name, { target: { value: " new-project " } });
     fireEvent.click(button("Private"));
     fireEvent.click(button("Create repository"));
     await screen.findByText("Name is already taken");
+    expect(name.hasAttribute("aria-invalid")).toBe(false);
     fireEvent.click(button("Create repository"));
     await waitFor(() => expect(select.value).toBe("demo/new-project"));
     expect(github.createRepository).toHaveBeenLastCalledWith("new-project", true);
@@ -156,7 +157,8 @@ describe("Dashboard", () => {
   it("retries the file list, deletes only checked files, and exposes separate repository authorization", async () => {
     const tree = [{ type: "blob" as const, path: "notes.txt", sha: "b".repeat(40) }];
     vi.mocked(github.fetchRepoTree).mockRejectedValueOnce(new Error("Tree unavailable"))
-      .mockResolvedValue({ tree, defaultBranch: "trunk", truncated: true });
+      .mockResolvedValueOnce({ tree, defaultBranch: "trunk", truncated: true })
+      .mockResolvedValue({ tree: [], defaultBranch: "trunk", truncated: false });
     const { onAuthorizeDelete } = showDashboard();
     fireEvent.click(button("Manage files"));
     await screen.findByText("Tree unavailable");
@@ -167,7 +169,8 @@ describe("Dashboard", () => {
     expect(screen.getByText(/too large for GitHub to list completely/)).toBeTruthy();
     fireEvent.click(checkbox);
     fireEvent.click(button("Delete 1 selected"));
-    await screen.findByText("Deleted 1 item(s) successfully.");
+    await screen.findByText("This repository has no files yet.");
+    expect(screen.getByRole("status").textContent).toContain("Deleted 1 item(s) successfully.");
     expect(github.deleteRepoPaths).toHaveBeenCalledWith("demo", "project", ["notes.txt"],
       expect.any(String), expect.any(Function));
     fireEvent.click(button("Authorize repository deletion"));
