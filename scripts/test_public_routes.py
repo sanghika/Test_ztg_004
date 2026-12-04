@@ -8,6 +8,7 @@ Set CHROMIUM_PATH to use a system Chromium. Set ZTG_TEST_ORIGIN for a custom por
 import json
 import os
 import unittest
+from xml.etree import ElementTree
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -34,6 +35,8 @@ class PublicRoutes(unittest.TestCase):
         expect(page.locator('meta[name="robots"]')).to_have_attribute("content", "noindex, follow")
         for path, expected in [
             ("/index.html", "/"),
+            ("/delete-multiple-files-on-github/index.html?from=old", "/bulk-delete-github-files?from=old"),
+            ("/delete-multiple-files-on-github", "/bulk-delete-github-files"),
             ("/FAQ/index.html?from=legacy", "/faq?from=legacy"),
             ("/FAQ", "/faq"),
             ("/faq/?utm_source=test&via=%2F", "/faq?utm_source=test&via=%2F"),
@@ -51,6 +54,51 @@ class PublicRoutes(unittest.TestCase):
         self.assertEqual(404, asset.status)
         self.assertIn("text/plain", asset.headers["content-type"])
 
+    def test_sitemap_guides_work_without_javascript(self):
+        context = self.browser.new_context(java_script_enabled=False)
+        self.addCleanup(context.close)
+        page = context.new_page()
+        origin = "https://ziptogit.in"
+        robots = context.request.get(ORIGIN + "/robots.txt")
+        self.assertIn("Sitemap: " + origin + "/sitemap.xml", robots.text())
+        sitemap = ElementTree.fromstring(context.request.get(ORIGIN + "/sitemap.xml").body())
+        urls = [element.text for element in sitemap.findall("{*}url/{*}loc")]
+        guides = ["/upload-zip-to-github", "/upload-to-github-from-phone",
+                  "/google-ai-studio-to-github", "/bulk-delete-github-files"]
+        for path in guides:
+            self.assertIn(origin + path, urls)
+        for excluded in ["/404", "/delete-multiple-files-on-github"]:
+            self.assertNotIn(origin + excluded, urls)
+        self.assertEqual(len(urls), len(set(urls)))
+        titles, descriptions = set(), set()
+        for url in urls:
+            with self.subTest(url=url):
+                path = url.removeprefix(origin)
+                response = page.goto(ORIGIN + path)
+                self.assertEqual(200, response.status)
+                self.assertEqual(1, page.locator("main h1").count())
+                self.assertEqual(url, page.locator('link[rel="canonical"]').get_attribute("href"))
+                self.assertEqual(url, page.locator('meta[property="og:url"]').get_attribute("content"))
+                titles.add(page.title())
+                descriptions.add(page.locator('meta[name="description"]').get_attribute("content"))
+                if path not in guides + ["/", "/faq"]:
+                    continue
+                nodes = json.loads(page.locator('#page-schema').text_content())["@graph"]
+                by_type = {node["@type"]: node for node in nodes}
+                self.assertIn("SoftwareApplication", by_type)
+                text = " ".join(page.locator("main").text_content().split())
+                for question in by_type["FAQPage"]["mainEntity"]:
+                    self.assertIn(question["name"], text)
+                    self.assertIn(question["acceptedAnswer"]["text"], text)
+                if path != "/faq":
+                    for step in by_type["HowTo"]["step"]:
+                        self.assertIn(step["text"], text)
+                if path == "/":
+                    for guide in guides:
+                        self.assertGreater(page.locator(f'main a[href="{guide}"]').count(), 0)
+        self.assertEqual(len(urls), len(titles))
+        self.assertEqual(len(urls), len(descriptions))
+
     def test_metadata_scroll_and_focus_follow_navigation(self):
         page = self.browser.new_page(viewport={"width": 1280, "height": 550})
         self.addCleanup(page.close)
@@ -63,10 +111,11 @@ class PublicRoutes(unittest.TestCase):
         previous_scroll = page.evaluate("scrollY")
         schema = page.locator('head script[type="application/ld+json"]')
         expect(schema).to_have_count(1)
-        self.assertEqual("https://ziptogit.in/", json.loads(schema.text_content())["url"])
+        self.assertIn("WebSite", [node["@type"] for node in json.loads(schema.text_content())["@graph"]])
         faq.click()
         expect(page).to_have_title("GitHub ZIP uploads: limits, permissions and pricing | ZiptoGit")
-        expect(schema).to_have_count(0)
+        faq_nodes = json.loads(schema.text_content())["@graph"]
+        self.assertIn("https://ziptogit.in/faq#page", [node["@id"] for node in faq_nodes])
         expect(page.get_by_role("heading", level=1)).to_be_focused()
         self.assertEqual(0, page.evaluate("scrollY"))
         expect(page.locator('link[rel="canonical"]')).to_have_attribute("href", "https://ziptogit.in/faq")
@@ -74,7 +123,7 @@ class PublicRoutes(unittest.TestCase):
         expect(page.locator('meta[name="twitter:description"]')).to_have_attribute("content",
             "Find out what you can upload to GitHub with ZiptoGit, how much it costs, and which permissions it requests for public and private repositories.")
         page.go_back()
-        expect(page).to_have_title("ZiptoGit - Push ZIP Archives Directly to GitHub")
+        expect(page).to_have_title("Upload extracted ZIP files to GitHub | ZiptoGit")
         expect(schema).to_have_count(1)
         self.assertEqual(previous_scroll, page.evaluate("scrollY"))
 

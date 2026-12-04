@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
+import { guides } from "./guideContent";
 import { findPublicPage, HOME_DESCRIPTION, HOME_TITLE, PAGE_TITLES, PRERENDER_ROUTES } from "./routes";
 
 describe("home title", () => {
@@ -16,7 +17,8 @@ describe("content page titles", () => {
   it("are the same text the prerender writes into the static HTML", () => {
     for (const route of PRERENDER_ROUTES) {
       if (route.path === "/" || route.noindex) continue;
-      expect(route.title).toBe(`${PAGE_TITLES[route.path as keyof typeof PAGE_TITLES]} | ZiptoGit`);
+      const guide = Object.values(guides).find((item) => item.path === route.path);
+      expect(route.title).toBe(`${guide?.heading ?? PAGE_TITLES[route.path as keyof typeof PAGE_TITLES]} | ZiptoGit`);
     }
   });
 });

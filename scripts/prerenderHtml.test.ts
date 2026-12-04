@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import { pageSchema, SCHEMA_ID } from "../src/pageSchema";
+import { findPublicPage } from "../src/routes";
 import { renderPage, outputPathFor, ROOT_MARKER } from "./prerenderHtml.mjs";
 
 const template = [
@@ -62,9 +64,11 @@ describe("renderPage", () => {
   });
 
   it("declares the preferred site name on the homepage", () => {
-    const html = renderPage(template, { path: "/" }, "<h1>Hero</h1>", ORIGIN);
-    const json = html.match(/<script id="website-schema" type="application\/ld\+json">(.*?)<\/script>/)?.[1];
-    const site = JSON.parse(json ?? "null");
+    const route = findPublicPage("/")!;
+    const json = pageSchema(route);
+    const html = renderPage(template, route, "<h1>Hero</h1>", ORIGIN, `<script id="${SCHEMA_ID}" type="application/ld+json">${json}</script>`);
+    expect(html).toContain(`id="${SCHEMA_ID}"`);
+    const site = JSON.parse(json!)["@graph"].find((node: Record<string, string>) => node["@type"] === "WebSite");
     expect(site).toMatchObject({
       "@type": "WebSite", name: "ZiptoGit", url: ORIGIN + "/",
       "@id": ORIGIN + "/#website",
