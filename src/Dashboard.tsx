@@ -2,11 +2,12 @@ import { Component, useState, useEffect, useLayoutEffect, useMemo, useRef, useId
 import { fetchRepositories, type BootstrapData, type RepoSummary, warmZipExtractor, extractZip, extractFolder, filesFromDataTransferItems, uploadToGitHub, ExtractedFile, fetchRepoTree, deleteRepoPaths, deleteRepository, createRepository, logout as apiLogout, RepoTreeEntry } from "./lib/github";
 import { analyticsErrorKind, trackEvent } from "./lib/analytics";
 import { mergeRepos } from "./lib/repos";
-import { SECRET_SCAN_NOTE } from "./lib/uploadLimits";
+import { MAX_TOTAL_UPLOAD_BYTES, SECRET_SCAN_NOTE } from "./lib/uploadLimits";
 import type { SanitizeReport } from "./lib/secretScanner";
 import { avatarSrc, AVATAR_PX } from "./lib/avatar";
-import { Alert, CARD_EDGE, CTRL, StepBadge, T, useMediaQuery, type StepStatus } from "./components/ui";
-import { LogOut, Upload, Loader2, CheckCircle, AlertCircle, FileArchive, X, Check, ChevronDown, Folder, FolderOpen, Trash2, ShieldCheck, Plus, Lock, Globe, ExternalLink } from "lucide-react";
+import { Alert, useMediaQuery } from "./components/ui";
+import { ArrowUpRight, Check, CheckCircle, ChevronDown, ExternalLink, FileArchive, Folder, FolderOpen, GitCommitHorizontal, Globe, Loader2, Lock, LogOut, Plus, ShieldCheck, Trash2, Upload, X } from "lucide-react";
+import "./workspace.css";
 
 export { fetchBootstrap } from "./lib/github";
 
@@ -60,111 +61,13 @@ function githubRepositoryUrl(fullName: string): string | undefined {
   return `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 }
 
-// Controls: every button, input and select is 44px tall (see the spacing rules
-// in index.css). BTN is the shared shape; colour comes from BTN_PRIMARY /
-// BTN_SECONDARY / BTN_DANGER below. Text size is set where it is used (text-sm
-// everywhere except the two page-level CTAs, which are text-base).
-const BTN = `${CTRL} px-4 font-medium inline-flex items-center justify-center gap-2`;
-const FIELD = `${CTRL} w-full px-4 text-sm bg-input text-slate-900 dark:text-slate-100`;
-
-// The two dashboard views. The desktop sidebar, the phone's segmented switch AND
-// each view's h1 render from this list, so a destination has exactly one name.
-// (Push view: "Push files" in the nav, the h1 and the main button. Manage view:
-// "Manage files" in the nav and the h1. There is no breadcrumb: it only repeated
-// the nav and its first crumb pointed at a dashboard that does not exist.)
 const VIEWS = [
   { id: "push", label: "Push files", icon: Upload },
   { id: "manage", label: "Manage files", icon: FolderOpen },
 ] as const;
 
-// Filled primary button. Disabled is a distinct flat style (6.1-6.2:1 text in both
-// themes, via the disabled / on-disabled tokens in index.css), not
-// "the same button at 50% opacity", and it never gets a hover.
-const BTN_PRIMARY =
-  "bg-primary text-on-primary transition-colors enabled:hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-on-disabled";
-
-
-// The page's main action ("Push files"). Same as BTN_PRIMARY, but while it is
-// waiting for the repository and files it stays brand-tinted (cta-disabled /
-// on-cta-disabled tokens, 6.3:1 light, 6.5:1 dark) instead of going flat grey, so
-// it still reads as the action the page is building towards.
-const BTN_CTA =
-  "bg-primary text-on-primary transition-colors enabled:hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-cta-disabled disabled:text-on-cta-disabled";
-
-// Secondary (outlined) and destructive buttons. Destructive comes in two weights:
-// BTN_DANGER (solid red) is for the irreversible actions ("Delete repository…",
-// "Delete forever"); BTN_DANGER_OUTLINE (red outline) is for the reversible
-// "Delete selected" (it is a commit; the files stay in the repository's history).
-const BTN_SECONDARY =
-  "bg-input text-slate-700 dark:text-slate-200 border border-field transition-colors hover:bg-tint-2";
-const BTN_DANGER =
-  "bg-red-700 text-white transition-colors enabled:hover:bg-red-800 disabled:cursor-not-allowed disabled:bg-disabled disabled:text-on-disabled";
-// Colours are all behind `enabled:` so the flat disabled style (the base classes)
-// cannot be overridden by a dark: variant.
-const BTN_DANGER_OUTLINE =
-  "border border-transparent bg-disabled text-on-disabled transition-colors disabled:cursor-not-allowed enabled:bg-transparent enabled:border-red-500 dark:enabled:border-red-400/60 enabled:text-red-700 dark:enabled:text-red-300 enabled:hover:bg-red-50 dark:enabled:hover:bg-red-500/10";
-
-// The ONE Cancel button. Always the secondary style, always first in its row,
-// always half the row (flex-1) next to the action it cancels.
 function CancelButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={`${BTN} ${BTN_SECONDARY} flex-1 text-sm disabled:opacity-50 disabled:cursor-not-allowed`}
-    >
-      Cancel
-    </button>
-  );
-}
-
-// Heading for the Repository -> Files steps that lead to the Push button.
-function StepHeader({ n, title, status, titleId }: { n: number; title: string; status: StepStatus; titleId?: string }) {
-  return (
-    <div className="flex items-center gap-3 mb-3">
-      <StepBadge n={n} status={status} />
-      <h2
-        className={`${T.title} ${
-          status === "upcoming" ? "text-muted" : "text-slate-900 dark:text-slate-100"
-        }`}
-      >
-        <span className="sr-only">Step {n}{status === "done" ? " (complete)" : ""}: </span>
-        <span id={titleId}>{title}</span>
-      </h2>
-    </div>
-  );
-}
-
-// One sidebar entry. This is navigation between two views, so it has a real
-// active state (aria-current) shown with exactly two cues: a tinted fill and ink
-// text/icon against the muted inactive rows. No ring, bar or extra weight.
-function SidebarItem({
-  active,
-  icon: Icon,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  icon: React.ComponentType<{ className?: string }>;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-current={active ? "page" : undefined}
-      className={`flex items-center gap-3 h-11 text-sm font-medium rounded-control px-3 text-left transition-colors ${
-        active
-          ? "bg-tint-3 text-ink dark:text-white"
-          : "text-muted hover:bg-tint-2 hover:text-ink dark:hover:text-white"
-      }`}
-    >
-      <Icon className="w-4 h-4" />
-      {children}
-    </button>
-  );
+  return <button type="button" onClick={onClick} disabled={disabled} className="ws-button">Cancel</button>;
 }
 
 export default function Dashboard({
@@ -187,7 +90,7 @@ export default function Dashboard({
   const [repoListError, setRepoListError] = useState<string | null>(null);
   const repoPageRequest = useRef<AbortController | null>(null);
   const [selectedRepoFullId, setSelectedRepoFullId] = useState(firstPage.length === 1 && nextPage === null ? firstPage[0].full_name : "");
-  const [repoSearch, setRepoSearch] = useState("");;
+  const [repoSearch, setRepoSearch] = useState("");
   // The default branch comes with the repository list, and passing it to the
   // file-tree request saves the server two GitHub round trips. A ref, so the
   // tree effect reads the current list without re-running every time another
@@ -228,8 +131,6 @@ export default function Dashboard({
   const [pendingScan, setPendingScan] = useState<{ sanitized: ExtractedFile[]; report: SanitizeReport } | null>(null);
 
   // --- File/folder deletion (manage existing repo contents) --- //
-  // Which view the dashboard shows. "manage" is the file manager + danger zone;
-  // it used to be an inline toggle, now it is a proper view in the sidebar.
   const [view, setView] = useState<"push" | "manage">("push");
   const [treeReloadKey, setTreeReloadKey] = useState(0);
   const [repoTree, setRepoTree] = useState<RepoTreeEntry[]>([]);
@@ -715,13 +616,6 @@ export default function Dashboard({
   // ---------------------------------------------------------------------------
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const repoReady = !!selectedRepoFullId && !isCreatingRepo;
-  const filesReady = !!selectedSource && !isExtracting && extractedFiles.length > 0;
-  const stepStatus = (n: 1 | 2): StepStatus => {
-    const done = n === 1 ? repoReady : filesReady;
-    if (done) return "done";
-    const firstOpen = !repoReady ? 1 : !filesReady ? 2 : 0;
-    return firstOpen === n ? "current" : "upcoming";
-  };
   const viewTitle = VIEWS.find((v) => v.id === view)!.label;
   const pushPct =
     uploadProgress.total > 0 ? Math.min(100, Math.round((uploadProgress.current / uploadProgress.total) * 100)) : undefined;
@@ -756,27 +650,6 @@ export default function Dashboard({
 
   const errorAlert = (msg: string) => <Alert variant="error" className="mt-3">{msg}</Alert>;
 
-  const avatar = (
-    <div className="w-7 h-7 rounded-full bg-tint-3 flex items-center justify-center shrink-0 text-sm font-medium text-slate-600 dark:text-slate-300 uppercase overflow-hidden">
-      {user?.avatar_url ? (
-        <img src={avatarSrc(user.avatar_url)} alt="" width={AVATAR_PX} height={AVATAR_PX} decoding="async" className="w-full h-full object-cover" />
-      ) : (
-        user?.login?.charAt(0)
-      )}
-    </div>
-  );
-
-  // Avatar + username, identical in the desktop sidebar and the phone card.
-  const userChip = (
-    <>
-      {avatar}
-      <span className="flex-1 min-w-0 text-sm font-medium text-slate-600 dark:text-slate-300 truncate">{user?.login}</span>
-    </>
-  );
-
-  // ---------------------------------------------------------------------------
-  // Repository picker (select + inline "create new"), shared by both views
-  // ---------------------------------------------------------------------------
   const showRepoSearch = repos.length >= REPOSITORY_SEARCH_THRESHOLD || nextRepoPage !== null;
   const repoQuery = repoSearch.trim().toLowerCase();
   const matchingRepos = useMemo(
@@ -786,11 +659,12 @@ export default function Dashboard({
   const selectedOutsideSearch = selectedRepoFullId !== "" && !matchingRepos.some((repo) => repo.full_name === selectedRepoFullId);
   const repoPickerDisabled = isUploading || isDeletingRepo || isCreatingRepo;
 
-  const repoPicker = (
-    <>
+  const destination = (
+    <section className="ws-section" aria-labelledby={repoLabelId}>
+      <h2 className="ws-section-title"><label id={repoLabelId} htmlFor={repoSelectId}>Repository</label></h2>
       {showRepoSearch && !isCreatingRepo && (
-        <div className="mb-3">
-          <label htmlFor={repoSearchId} className="mb-1 block text-sm text-muted">Search loaded repositories</label>
+        <div className="ws-search">
+          <label htmlFor={repoSearchId} className="ws-field-label">Search loaded repositories</label>
           <input
             id={repoSearchId}
             type="search"
@@ -799,628 +673,357 @@ export default function Dashboard({
             onChange={(event) => setRepoSearch(event.target.value)}
             aria-controls={repoSelectId}
             aria-describedby={repoSearchStatusId}
-            className={`${FIELD} border border-field`}
+            className="ws-field"
           />
-          <p id={repoSearchStatusId} role="status" className="mt-1 text-sm text-muted">
+          <p id={repoSearchStatusId} role="status" className="ws-help">
             {repoQuery ? `${matchingRepos.length} matching of ${repos.length} loaded repositories.` : `${repos.length} repositories loaded.`}
           </p>
         </div>
       )}
-      <div className="relative">
-        <select
-          ref={repoSelectRef}
-          id={repoSelectId}
-          aria-labelledby={repoLabelId}
-          value={selectedRepoFullId}
-          onChange={(e) => handleRepoSelectChange(e.target.value)}
-          className={`${FIELD} border border-field appearance-none cursor-pointer transition-colors dark:[color-scheme:dark]`}
-          disabled={repoPickerDisabled}
-        >
-          <option value="" disabled>Choose a repository…</option>
-          {selectedOutsideSearch && <option value={selectedRepoFullId}>{selectedRepoFullId} (selected)</option>}
-          {matchingRepos.map((repo) => (
-            <option key={repo.id} value={repo.full_name}>{repo.full_name}</option>
-          ))}
-        </select>
-        <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-muted">
-          <ChevronDown className="w-4 h-4" />
+      <div className="ws-destination">
+        <div className="ws-select">
+          <select
+            ref={repoSelectRef}
+            id={repoSelectId}
+            aria-labelledby={repoLabelId}
+            value={selectedRepoFullId}
+            onChange={(e) => handleRepoSelectChange(e.target.value)}
+            className="ws-field"
+            disabled={repoPickerDisabled}
+          >
+            <option value="" disabled>Choose a repository…</option>
+            {selectedOutsideSearch && <option value={selectedRepoFullId}>{selectedRepoFullId} (selected)</option>}
+            {matchingRepos.map((repo) => (
+              <option key={repo.id} value={repo.full_name}>{repo.full_name}</option>
+            ))}
+          </select>
+          <ChevronDown aria-hidden="true" size={16} />
         </div>
-      </div>
-      {!isCreatingRepo && (
-        <div className="mt-2 flex flex-wrap gap-2">
-          <button type="button" onClick={openCreateRepo} disabled={repoPickerDisabled}
-            className={`${BTN} ${BTN_SECONDARY} text-sm disabled:opacity-50`}>
-            <Plus className="h-4 w-4" /> New repository
+        {!isCreatingRepo && (
+          <button type="button" onClick={openCreateRepo} disabled={repoPickerDisabled} className="ws-button">
+            <Plus size={16} /> New repository
           </button>
-          {nextRepoPage !== null && (
-            <button
-              type="button"
-              onClick={loadMoreRepos}
-              disabled={!canLoadMoreRepos}
-              aria-controls={repoSelectId}
-              aria-busy={isLoadingMoreRepos}
-              className={`${BTN} ${BTN_SECONDARY} text-sm disabled:opacity-50 disabled:cursor-not-allowed`}
-            >
-              {isLoadingMoreRepos ? "Loading repositories…" : repoListError ? "Retry loading repositories" : "Load more repositories"}
-            </button>
-          )}
-        </div>
+        )}
+      </div>
+      {!isCreatingRepo && !repos.length && nextRepoPage === null && (
+        <p className="ws-help">Create a repository to get started.</p>
       )}
-      {repoListError && <Alert variant="error" className="mt-2">{repoListError}</Alert>}
-
+      {!isCreatingRepo && nextRepoPage !== null && (
+        <button type="button" onClick={loadMoreRepos} disabled={!canLoadMoreRepos}
+          aria-controls={repoSelectId} aria-busy={isLoadingMoreRepos} className="ws-button ws-link">
+          {isLoadingMoreRepos ? "Loading repositories…" : repoListError ? "Retry loading repositories" : "Load more repositories"}
+        </button>
+      )}
+      {repoListError && errorAlert(repoListError)}
       {isCreatingRepo && (
-        <div className="mt-3 border border-edge rounded-panel p-4 bg-tint-1 transition-colors">
-          <label htmlFor={newRepoNameId} className="text-sm font-medium text-muted mb-2 block">
-            New repository name
-          </label>
-          <input
-            id={newRepoNameId}
-            ref={newRepoNameRef}
-            type="text"
+        <div className="ws-create">
+          <label htmlFor={newRepoNameId} className="ws-field-label">New repository name</label>
+          <input id={newRepoNameId} ref={newRepoNameRef} type="text" className="ws-field"
             aria-invalid={repoNameError ? true : undefined}
             aria-describedby={repoNameError ? repoNameErrorId : undefined}
-            value={newRepoName}
+            value={newRepoName} disabled={isSubmittingNewRepo} placeholder="my-project"
             onChange={(event) => {
               setNewRepoName(event.target.value);
               setRepoNameError(null);
             }}
-            disabled={isSubmittingNewRepo}
-            placeholder="ziptogit.in_new1"
-            className={`${FIELD} border border-field font-mono placeholder:text-muted mb-3`}
           />
-
-          {repoNameError && <Alert variant="error" className="mb-3"><span id={repoNameErrorId}>{repoNameError}</span></Alert>}
-
-          <div role="group" aria-label="Visibility" className="flex items-center gap-2 mb-4">
-            <button
-              type="button"
-              onClick={() => setNewRepoIsPrivate(false)}
-              aria-pressed={!newRepoIsPrivate}
-              disabled={isSubmittingNewRepo}
-              className={`${BTN} text-sm border transition-colors ${
-                !newRepoIsPrivate
-                  ? "bg-primary text-on-primary border-primary"
-                  : "bg-input text-muted border-field hover:text-slate-700 dark:hover:text-slate-200"
-              }`}
-            >
-              <Globe className="w-4 h-4" /> Public
-            </button>
-            <button
-              type="button"
-              onClick={() => setNewRepoIsPrivate(true)}
-              aria-pressed={newRepoIsPrivate}
-              disabled={isSubmittingNewRepo}
-              className={`${BTN} text-sm border transition-colors ${
-                newRepoIsPrivate
-                  ? "bg-primary text-on-primary border-primary"
-                  : "bg-input text-muted border-field hover:text-slate-700 dark:hover:text-slate-200"
-              }`}
-            >
-              <Lock className="w-4 h-4" /> Private
-            </button>
+          {repoNameError && <Alert variant="error" className="mt-2"><span id={repoNameErrorId}>{repoNameError}</span></Alert>}
+          <div role="group" aria-label="Visibility" className="ws-visibility">
+            <button type="button" onClick={() => setNewRepoIsPrivate(false)} aria-pressed={!newRepoIsPrivate}
+              disabled={isSubmittingNewRepo} className="ws-button"><Globe size={16} /> Public</button>
+            <button type="button" onClick={() => setNewRepoIsPrivate(true)} aria-pressed={newRepoIsPrivate}
+              disabled={isSubmittingNewRepo} className="ws-button"><Lock size={16} /> Private</button>
           </div>
-
           {createRepoErrorMsg && <Alert variant="error" className="mb-3">{createRepoErrorMsg}</Alert>}
-
-          <div className="flex gap-2">
+          <div className="ws-actions">
             <CancelButton onClick={handleCancelCreateRepo} disabled={isSubmittingNewRepo} />
-            <button
-              type="button"
-              onClick={handleCreateRepo}
-              disabled={isSubmittingNewRepo}
-              className={`${BTN} flex-1 text-sm ${isSubmittingNewRepo ? "bg-primary text-on-primary cursor-progress" : BTN_PRIMARY}`}
-            >
-              {isSubmittingNewRepo ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" /> Creating…
-                </>
-              ) : (
-                <>
-                  <Plus className="w-4 h-4" /> Create repository
-                </>
-              )}
+            <button type="button" onClick={handleCreateRepo} disabled={isSubmittingNewRepo} className="ws-button ws-primary">
+              {isSubmittingNewRepo ? <><Loader2 size={16} className="animate-spin" /> Creating…</> : <><Plus size={16} /> Create repository</>}
             </button>
           </div>
         </div>
       )}
-    </>
+    </section>
   );
 
-  // ---------------------------------------------------------------------------
-  // PUSH view: Step 1 repository, Step 2 files, Step 3 push
-  // ---------------------------------------------------------------------------
-  const dropZone = (
-    <div
-      onClick={(event) => {
-        // A programmatic click on either hidden file input bubbles here too.
-        if (event.target instanceof HTMLInputElement) return;
-        warmZipExtractor();
-        fileInputRef.current?.click();
-      }}
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
-      className={`border border-dashed rounded-panel p-6 sm:p-8 flex flex-col items-center justify-center text-center transition-colors cursor-pointer ${
-        isDraggingFile
-          ? "border-primary bg-tint-2"
-          : "border-field hover:border-muted hover:bg-tint-1"
-      }`}
-    >
-      <input type="file" accept=".zip,application/zip,application/x-zip-compressed" className="hidden" ref={fileInputRef} onChange={handleFileChange} />
-      {/* Folder picking relies on the non-standard `webkitdirectory` attribute,
-          which iOS Safari doesn't support and Android's file browser exposes
-          inconsistently, so it is desktop-only; phones always have the ZIP path. */}
-      <input
-        type="file"
-        className="hidden"
-        ref={folderInputRef}
-        onChange={handleFolderChange}
-        // @ts-ignore - non-standard but widely supported attributes
-        webkitdirectory=""
-        directory=""
-        multiple
-      />
-      <div className="w-12 h-12 bg-tint-2 border border-edge rounded-full flex items-center justify-center mb-3 text-slate-600 dark:text-slate-300">
-        <Upload className="w-5 h-5" />
-      </div>
-      <p className={`${T.prompt} mb-1`}>{isDesktop ? "Drop a ZIP or folder here" : "Add your ZIP file"}</p>
-      <p className="text-muted text-sm mb-4">
-        {isDesktop ? "ZIP archive or project folder, up to 50MB" : "ZIP archive, up to 50MB"}
-      </p>
-      {/* The whole zone is clickable; this button is the visible, keyboard-reachable
-          way in. Its click bubbles up to the zone, so no handler of its own. */}
-      <button type="button" className={`${BTN} ${BTN_SECONDARY} text-sm`}>
-        <FileArchive className="w-4 h-4" /> Choose ZIP file
-      </button>
-      {isDesktop && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            folderInputRef.current?.click();
+  const staging = (
+    <section className="ws-section" aria-labelledby={filesLabelId}>
+      <h2 className="ws-section-title" id={filesLabelId}>File staging</h2>
+      {!selectedSource ? (
+        <div
+          onClick={(event) => {
+            // A programmatic click on either hidden file input bubbles here too.
+            if (event.target instanceof HTMLInputElement) return;
+            warmZipExtractor();
+            fileInputRef.current?.click();
           }}
-          className="mt-2 h-11 px-4 inline-flex items-center gap-2 text-sm text-muted hover:text-ink dark:hover:text-white hover:underline underline-offset-4 transition-colors"
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          className={`ws-dropzone${isDraggingFile ? " is-dragging" : ""}`}
         >
-          <Folder className="w-4 h-4" /> or select a folder
-        </button>
+          <input type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden ref={fileInputRef} onChange={handleFileChange} />
+          <input type="file" hidden ref={folderInputRef} onChange={handleFolderChange}
+            // @ts-ignore - non-standard but widely supported attributes
+            webkitdirectory="" directory="" multiple />
+          <div className="ws-drop-mark" aria-hidden="true"><FileArchive size={39} strokeWidth={1.35} /></div>
+          <p className="ws-drop-title">{isDesktop ? "Drop a ZIP or folder here" : "Add your ZIP file"}</p>
+          <p className="ws-drop-limit">Up to {MAX_TOTAL_UPLOAD_BYTES / (1024 * 1024)} MiB of extracted files</p>
+          <div className="ws-source-actions">
+            <button type="button" className="ws-button ws-ink-button"><Plus size={17} /> Choose ZIP file</button>
+            {isDesktop && (
+              <button type="button" onClick={(e) => {
+                e.stopPropagation();
+                folderInputRef.current?.click();
+              }} className="ws-button ws-link">Select a folder</button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="ws-staged">
+          <div className="ws-source-head">
+            <div className="ws-source-icon">{selectedSource.kind === "folder" ? <Folder /> : <FileArchive />}</div>
+            <div className="ws-source-name">
+              <p>{selectedSource.name}</p>
+              <p role="status" className="ws-help" aria-live="polite">
+                {isExtracting
+                  ? `Reading ${extractingName || (selectedSource.kind === "folder" ? "folder" : "files")}…`
+                  : `${extractedFiles.length} file${extractedFiles.length === 1 ? "" : "s"} ready`}
+              </p>
+            </div>
+            <button type="button" aria-label="Remove selected files" disabled={isUploading}
+              onClick={clearSource} className="ws-icon-button"><X size={18} /></button>
+          </div>
+          {!isExtracting && extractedFiles.length > 0 && (
+            <details className="ws-file-preview">
+              <summary>Preview file paths <ChevronDown size={16} /></summary>
+              <ul aria-label="Staged file paths">
+                {extractedFiles.slice(0, 20).map(({ path }, index) => <li key={index}>{path}</li>)}
+              </ul>
+              {extractedFiles.length > 20 && <p className="ws-help">Showing 20 of {extractedFiles.length} files.</p>}
+            </details>
+          )}
+        </div>
       )}
-    </div>
-  );
-
-  const selectedFileCard = selectedSource && (
-    <div className="border border-edge rounded-panel p-4 bg-tint-1 flex items-center justify-between transition-colors">
-      <div className="flex items-center gap-3 overflow-hidden">
-        <div className="w-10 h-10 rounded-control bg-tint-2 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
-          {selectedSource.kind === "folder" ? <Folder className="w-5 h-5" /> : <FileArchive className="w-5 h-5" />}
-        </div>
-        <div className="overflow-hidden">
-          <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{selectedSource.name}</p>
-          <p className="text-sm text-muted truncate">
-            {isExtracting
-              ? `Reading ${extractingName || (selectedSource.kind === "folder" ? "folder" : "files")}…`
-              : `${extractedFiles.length} file${extractedFiles.length === 1 ? "" : "s"} ready`}
-          </p>
-        </div>
-      </div>
-      <button
-        type="button"
-        aria-label="Remove selected files"
-        disabled={isUploading}
-        onClick={clearSource}
-        className="h-11 w-11 -mr-3 inline-flex items-center justify-center text-muted hover:text-slate-700 dark:hover:text-slate-200 hover:bg-tint-2 rounded-control transition-colors shrink-0 disabled:opacity-50"
-      >
-        <X className="w-4 h-4" />
-      </button>
-    </div>
+      {errorMsg && errorAlert(errorMsg)}
+    </section>
   );
 
   const pushedRepoUrl = pushResult && githubRepositoryUrl(pushResult.repo);
-  const pushArea = pushResult ? (
-    <div role="status" className="rounded-panel border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 p-4">
-      <div className="flex items-start gap-3">
-        <CheckCircle className="w-5 h-5 mt-0.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
-        <div className="min-w-0">
-          <p className="text-base font-medium text-emerald-900 dark:text-emerald-200 break-words">
-            Pushed {pushResult.fileCount} file{pushResult.fileCount === 1 ? "" : "s"} to {pushResult.repo}
-          </p>
-          <p className="text-sm text-emerald-800 dark:text-emerald-300 mt-0.5">
-            {[
-              pushResult.commitSha ? `Commit ${pushResult.commitSha}` : null,
-              pushResult.skipped > 0 ? `${pushResult.skipped} sensitive file${pushResult.skipped === 1 ? "" : "s"} excluded` : null,
-              pushResult.redacted > 0 ? `${pushResult.redacted} file${pushResult.redacted === 1 ? "" : "s"} redacted` : null,
-            ].filter(Boolean).join(" · ") || "Your files are on GitHub."}
-          </p>
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-2 mt-4">
-        {pushedRepoUrl && <a
-          href={pushedRepoUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`${BTN} text-sm bg-primary text-on-primary hover:bg-primary-hover transition-colors`}
-        >
-          View on GitHub <ExternalLink className="w-4 h-4" />
-        </a>}
-        {pushResult.commitUrl && (
-          <a
-            href={pushResult.commitUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`${BTN} ${BTN_SECONDARY} text-sm`}
-          >
-            View commit <ExternalLink className="w-4 h-4" />
-          </a>
-        )}
-        <button type="button" onClick={clearSource} className={`${BTN} ${BTN_SECONDARY} text-sm`}>
-          Push more files
-        </button>
-      </div>
-    </div>
-  ) : (
-    <>
-      {pendingScan && (
-        <Alert variant="warning" className="mb-3">
-          <p>These files exceeded the scan limit and will be pushed without a secret check. Review them before continuing.</p>
-          <ul className="mt-2 max-h-32 overflow-auto list-disc pl-4 break-all" aria-label="Files above the scan limit">
-            {pendingScan.report.unscannedFiles.map((file) => <li key={file}>{file}</li>)}
-          </ul>
-        </Alert>
-      )}
-      {repoReady && <p className="mb-2 break-all text-sm text-muted">Destination <strong className="text-ink dark:text-white">{selectedRepoFullId}</strong></p>}
-      <button
-        type="button"
-        onClick={handleUpload}
-        disabled={isUploading || isExtracting || !selectedSource || extractedFiles.length === 0 || !selectedRepoFullId || isCreatingRepo}
-        aria-describedby={pushBlocker ? "push-hint" : undefined}
-        className={`${BTN} w-full text-base ${
-          isUploading ? "bg-primary text-on-primary cursor-progress" : BTN_CTA
-        }`}
-      >
-        {isUploading ? (
-          <>
-            <Loader2 className="w-5 h-5 animate-spin" /> Pushing…
-          </>
-        ) : (
-          pendingScan ? "Push without scanning these files" : "Push files"
-        )}
-      </button>
-      {isUploading && (
-        <div className="mt-4">
-          <p role="status" className="mb-2 text-sm text-muted">{uploadStatusMsg || "Starting…"}</p>
-          <div className="h-2 overflow-hidden rounded-full bg-tint-3" role="progressbar"
-            aria-label="Upload progress" aria-valuenow={pushPct}>
-            {pushPct !== undefined && (
-              <div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${pushPct}%` }} />
-            )}
+  const commitReview = (
+    <section aria-label="Push files" className="ws-review">
+      <div className="ws-review-heading"><GitCommitHorizontal aria-hidden="true" size={24} /><h2>Commit review</h2></div>
+      {pushResult ? (
+        <div className="ws-review-body">
+          <div role="status" className="ws-success">
+            <CheckCircle aria-hidden="true" size={22} />
+            <div>
+              <h3>Pushed {pushResult.fileCount} file{pushResult.fileCount === 1 ? "" : "s"} to {pushResult.repo}</h3>
+              <p>{[
+                pushResult.commitSha ? `Commit ${pushResult.commitSha}` : null,
+                pushResult.skipped > 0 ? `${pushResult.skipped} sensitive file${pushResult.skipped === 1 ? "" : "s"} excluded` : null,
+                pushResult.redacted > 0 ? `${pushResult.redacted} file${pushResult.redacted === 1 ? "" : "s"} redacted` : null,
+              ].filter(Boolean).join(" · ") || "Your files are on GitHub."}</p>
+            </div>
           </div>
-          {pushPct !== undefined && <p className="mt-2 text-end text-sm tabular-nums text-muted">{pushPct}%</p>}
+          <div className="ws-success-actions">
+            {pushedRepoUrl && <a href={pushedRepoUrl} target="_blank" rel="noopener noreferrer" className="ws-button ws-primary">
+              View on GitHub <ExternalLink size={16} /></a>}
+            {pushResult.commitUrl && <a href={pushResult.commitUrl} target="_blank" rel="noopener noreferrer" className="ws-button">
+              View commit <ExternalLink size={16} /></a>}
+            <button type="button" onClick={clearSource} className="ws-button">Push more files</button>
+          </div>
+          {secretWarningMsg && <Alert variant="warning" className="mt-3">{secretWarningMsg}</Alert>}
+        </div>
+      ) : (
+        <div className="ws-review-body">
+          <dl className="ws-manifest">
+            <div><dt>Destination</dt><dd>{repoReady ? selectedRepoFullId : "No repository selected"}</dd></div>
+            <div><dt>Branch</dt><dd>{repoReady ? defaultBranchOf(selectedRepoFullId) || "Default branch" : "—"}</dd></div>
+            <div><dt>Files staged</dt><dd>{isExtracting ? "Reading…" : extractedFiles.length}</dd></div>
+          </dl>
+          {pendingScan && (
+            <Alert variant="warning" className="mb-3">
+              <p>These files exceeded the scan limit and will be pushed without a secret check. Review them before continuing.</p>
+              <ul className="mt-2 max-h-32 overflow-auto list-disc pl-4 break-all" aria-label="Files above the scan limit">
+                {pendingScan.report.unscannedFiles.map((file) => <li key={file}>{file}</li>)}
+              </ul>
+            </Alert>
+          )}
+          <button type="button" onClick={handleUpload}
+            disabled={isUploading || isExtracting || !selectedSource || extractedFiles.length === 0 || !selectedRepoFullId || isCreatingRepo}
+            aria-describedby={pushBlocker ? "push-hint" : undefined} className="ws-button ws-primary ws-action-full">
+            {isUploading ? <><Loader2 size={18} className="animate-spin" /> Pushing…</> : (
+              <>{pendingScan ? "Push without scanning these files" : "Push files"} <ArrowUpRight size={19} /></>
+            )}
+          </button>
+          {isUploading && (
+            <div className="ws-progress">
+              <p role="status">{uploadStatusMsg || "Starting…"}</p>
+              <progress aria-label="Upload progress" value={pushPct} max={100} />
+              {pushPct !== undefined && <span>{pushPct}%</span>}
+            </div>
+          )}
+          {pushBlocker && <p id="push-hint" className="ws-help">{pushBlocker}</p>}
+          {pushErrorMsg && errorAlert(pushErrorMsg)}
+          {secretWarningMsg && <Alert variant="warning" className="mt-3">{secretWarningMsg}</Alert>}
+          <div className="ws-scan-note"><ShieldCheck size={18} aria-hidden="true" /><p>{SECRET_SCAN_NOTE}</p></div>
         </div>
       )}
-      {pushBlocker && (
-        <p id="push-hint" className="mt-3 text-sm text-center text-muted">
-          {pushBlocker}
-        </p>
-      )}
-      {pushErrorMsg && errorAlert(pushErrorMsg)}
-    </>
+    </section>
   );
 
-  const pushView = (
-    <>
-      <section className="mb-8" aria-labelledby={repoLabelId}>
-        <StepHeader n={1} title="Repository" status={stepStatus(1)} titleId={repoLabelId} />
-        {repoPicker}
-      </section>
-
-      <section className="mb-8" aria-labelledby={filesLabelId}>
-        <StepHeader n={2} title="Files" status={stepStatus(2)} titleId={filesLabelId} />
-        {!selectedSource ? dropZone : selectedFileCard}
-        {errorMsg && errorAlert(errorMsg)}
-      </section>
-
-      {/* No third step header: the button is the destination of steps 1 and 2, and
-          it names itself. */}
-      <section aria-label="Push files">
-        {pushArea}
-        {secretWarningMsg && <Alert variant="warning" className="mt-3">{secretWarningMsg}</Alert>}
-        {!pushResult && (
-          <p className="mt-3 text-sm flex items-start gap-2 text-muted">
-            <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0 text-emerald-700 dark:text-emerald-400" />
-            <span>{SECRET_SCAN_NOTE}</span>
-          </p>
-        )}
-      </section>
-    </>
-  );
-
-  // ---------------------------------------------------------------------------
-  // MANAGE view: browse/delete files, plus the one and only "delete repository"
-  // ---------------------------------------------------------------------------
   const repoFolderPaths = useMemo(() => new Set(repoTree.filter((entry) => entry.type === "tree").map((entry) => entry.path)), [repoTree]);
-  const manageView = (
-    <>
-      <section className="mb-8">
-        {/* Same heading as Push step 1 (T.title, 16/600, mb-3), minus the number:
-            these two views are not a sequence. */}
-        <h2 className={`${T.title} text-slate-900 dark:text-slate-100 mb-3`}>
-          <label id={repoLabelId} htmlFor={repoSelectId}>Repository</label>
-        </h2>
-        {repoPicker}
-      </section>
+  const fileBrowser = (
+    <section className="ws-section" aria-labelledby="files-title">
+      <h2 className="ws-section-title" id="files-title">{repoReady ? `Files in ${selectedRepoFullId}` : "Repository files"}</h2>
+      <div role="status">
+        {deleteSuccessMsg && <p className="ws-delete-success"><Check size={17} />{deleteSuccessMsg}</p>}
+        {isLoadingTree && <span className="sr-only">Loading repository files…</span>}
+      </div>
+      <div aria-busy={isLoadingTree}>
+        {!repoReady ? (
+          <div className="ws-empty">
+            <FolderOpen size={32} aria-hidden="true" />
+            <p>{isCreatingRepo ? "Create the repository to manage its files." : "Select a repository to see its files."}</p>
+          </div>
+        ) : isLoadingTree ? (
+          <div className="ws-empty"><Loader2 size={24} className="animate-spin" />Loading repository files…</div>
+        ) : treeErrorMsg ? (
+          <div className="ws-tree-error">
+            <Alert variant="error">{treeErrorMsg}</Alert>
+            <button type="button" onClick={() => setTreeReloadKey((k) => k + 1)} className="ws-button">Try again</button>
+          </div>
+        ) : repoTree.length === 0 ? (
+          <div className="ws-empty"><FolderOpen size={32} aria-hidden="true" /><p>This repository has no files yet.</p></div>
+        ) : (
+          <>
+            <p className="ws-tree-help">Check files or folders to mark them for deletion.</p>
+            {treeTruncated && (
+              <Alert variant="warning" className="mb-3">
+                This repository is too large for GitHub to list completely, so some files are not shown here.
+                ZiptoGit checks the full folder before deleting it.
+              </Alert>
+            )}
+            <RepoFileTreeErrorBoundary key={selectedRepoFullId}>
+              <Suspense fallback={<div className="ws-empty" role="status"><Loader2 size={20} className="animate-spin" />Loading files…</div>}>
+                <RepoFileTree entries={repoTree} selected={selectedDeletePaths} onChange={setSelectedDeletePaths} />
+              </Suspense>
+            </RepoFileTreeErrorBoundary>
+          </>
+        )}
+      </div>
+    </section>
+  );
 
-      {!repoReady ? (
-        <p className="text-sm text-muted py-8 text-center">
-          {isCreatingRepo ? "Create the repository to manage its files." : "Select a repository to see its files."}
-        </p>
+  const deleteReview = (
+    <section aria-label="Selection for deletion" className="ws-review">
+      <div className="ws-review-heading"><Trash2 aria-hidden="true" size={21} /><h2>Deletion review</h2></div>
+      <div className="ws-review-body">
+        <dl className="ws-manifest">
+          <div><dt>Repository</dt><dd>{repoReady ? selectedRepoFullId : "No repository selected"}</dd></div>
+          <div><dt>Selected paths</dt><dd>{selectedDeletePaths.size}</dd></div>
+        </dl>
+        {selectedDeletePaths.size > 0 && (
+          <ul aria-label="Selected for deletion" className="ws-deletion-paths">
+            {Array.from(selectedDeletePaths, (path) => (
+              <li key={path}>{path}{repoFolderPaths.has(path) ? " (folder and its contents)" : ""}</li>
+            ))}
+          </ul>
+        )}
+        <button type="button" onClick={handleDeleteSelected}
+          disabled={!repoReady || isLoadingTree || !!treeErrorMsg || selectedDeletePaths.size === 0 || isDeleting}
+          className="ws-button ws-danger-button ws-action-full">
+          {isDeleting ? (
+            <><Loader2 size={16} className="animate-spin" />{deletingFrom === selectedRepoFullId ? deleteStatusMsg || "Deleting…" : `Finishing deletion in ${deletingFrom}…`}</>
+          ) : (
+            <><Trash2 size={16} />Delete {selectedDeletePaths.size > 0 ? `${selectedDeletePaths.size} selected` : "selected"}</>
+          )}
+        </button>
+        <p className="ws-help">Deleting selected paths creates a commit on the repository’s default branch.</p>
+      </div>
+    </section>
+  );
+
+  const dangerZone = repoReady && !isLoadingTree && (
+    <section aria-labelledby="danger-title" className="ws-danger">
+      <h2 id="danger-title"><Trash2 size={17} aria-hidden="true" />Delete repository</h2>
+      {!canDeleteRepository ? (
+        <>
+          <p>GitHub requires separate permission to delete an entire repository.</p>
+          {deleteAuthorizationError && <Alert variant="error" className="mb-3">{deleteAuthorizationError}</Alert>}
+          <button type="button" onClick={onAuthorizeDelete} disabled={isLoggingOut} className="ws-button">Authorize repository deletion</button>
+        </>
+      ) : !showDeleteRepoConfirm ? (
+        <>
+          <p>Permanently delete <strong>{selectedRepoFullId}</strong> from GitHub. This can’t be undone.</p>
+          <button type="button" ref={deleteRepoTriggerRef} onClick={() => {
+            pendingFocus.current = "delete-input";
+            setShowDeleteRepoConfirm(true);
+            setDeleteRepoConfirmText("");
+            setDeleteRepoErrorMsg(null);
+          }} className="ws-button ws-danger-button">Delete repository…</button>
+        </>
       ) : (
         <>
-          <section aria-labelledby="files-title">
-            <h2 id="files-title" className={`${T.title} text-slate-900 dark:text-slate-100 mb-3 break-words`}>
-              Files in {selectedRepoFullId}
-            </h2>
-            <div role="status" className="text-sm">
-              {deleteSuccessMsg && <p className="mb-3 font-medium text-emerald-800 dark:text-emerald-300">{deleteSuccessMsg}</p>}
-              {isLoadingTree && <span className="sr-only">Loading repository files…</span>}
-            </div>
-            <div aria-busy={isLoadingTree} className="border border-edge rounded-panel p-4 bg-tint-1 transition-colors">
-              {isLoadingTree ? (
-                <div className="flex items-center gap-2 text-sm text-muted py-4 justify-center">
-                  <Loader2 className="w-4 h-4 animate-spin" /> Loading repository files…
-                </div>
-              ) : treeErrorMsg ? (
-                <div className="py-2">
-                  <Alert variant="error" className="mb-3">{treeErrorMsg}</Alert>
-                  <button
-                    type="button"
-                    onClick={() => setTreeReloadKey((k) => k + 1)}
-                    className={`${BTN} ${BTN_SECONDARY} text-sm`}
-                  >
-                    Try again
-                  </button>
-                </div>
-              ) : repoTree.length === 0 ? (
-                <p className="text-sm text-muted py-2 text-center">This repository has no files yet.</p>
-              ) : (
-                <>
-                  <p className="text-sm text-muted mb-2">
-                    Check files or folders to mark them for deletion.
-                  </p>
-                  {treeTruncated && (
-                    <Alert variant="warning" className="mb-3">
-                      This repository is too large for GitHub to list completely, so some files are not shown here.
-                      ZiptoGit checks the full folder before deleting it.
-                    </Alert>
-                  )}
-                  <RepoFileTreeErrorBoundary key={selectedRepoFullId}>
-                    <Suspense
-                      fallback={
-                        <div className="flex items-center justify-center py-6 mb-3" role="status">
-                          <Loader2 className="w-5 h-5 text-muted animate-spin" />
-                          <span className="sr-only">Loading files…</span>
-                        </div>
-                      }
-                    >
-                      <RepoFileTree entries={repoTree} selected={selectedDeletePaths} onChange={setSelectedDeletePaths} />
-                    </Suspense>
-                  </RepoFileTreeErrorBoundary>
-                  {selectedDeletePaths.size > 0 && (
-                    <section aria-label="Selection for deletion" className="mb-3 rounded-control border border-edge p-3">
-                      <p className="text-sm font-medium">Selected for deletion</p>
-                      <ul className="mt-1 max-h-28 overflow-auto break-all pl-5 text-sm list-disc">
-                        {Array.from(selectedDeletePaths, (path) => (
-                          <li key={path}>{path}{repoFolderPaths.has(path) ? " (folder and its contents)" : ""}</li>
-                        ))}
-                      </ul>
-                    </section>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleDeleteSelected}
-                    disabled={selectedDeletePaths.size === 0 || isDeleting}
-                    className={`${BTN} w-full text-sm ${
-                      isDeleting
-                        ? "border border-red-500 dark:border-red-400/60 text-red-700 dark:text-red-300 cursor-progress"
-                        : BTN_DANGER_OUTLINE
-                    }`}
-                  >
-                    {isDeleting ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" /> {deletingFrom === selectedRepoFullId ? deleteStatusMsg || "Deleting…" : `Finishing deletion in ${deletingFrom}…`}
-                      </>
-                    ) : (
-                      <>
-                        <Trash2 className="w-4 h-4" />
-                        Delete {selectedDeletePaths.size > 0 ? `${selectedDeletePaths.size} selected` : "selected"}
-                      </>
-                    )}
-                  </button>
-                </>
-              )}
-            </div>
-          </section>
-
-          {!isLoadingTree && (
-            <section aria-labelledby="danger-title" className="mt-8 rounded-panel border border-red-500 dark:border-red-400/60 p-4">
-              <h2 id="danger-title" className={`${T.title} text-red-700 dark:text-red-400 mb-1`}>
-                Danger zone
-              </h2>
-              {!canDeleteRepository ? (
-                <>
-                  <p className="text-sm text-muted mb-3">GitHub requires separate permission to delete an entire repository.</p>
-                  {deleteAuthorizationError && <Alert variant="error" className="mb-3">{deleteAuthorizationError}</Alert>}
-                  <button type="button" onClick={onAuthorizeDelete} disabled={isLoggingOut}
-                    className={[BTN, BTN_SECONDARY, "text-sm"].join(" ")}>
-                    Authorize repository deletion
-                  </button>
-                </>
-              ) : !showDeleteRepoConfirm ? (
-                <>
-                  <p className="text-sm text-muted mb-3">
-                    Permanently delete <span className="font-medium break-all text-slate-900 dark:text-slate-100">{selectedRepoFullId}</span> from GitHub. This can’t be undone.
-                  </p>
-                  <button
-                    type="button"
-                    ref={deleteRepoTriggerRef}
-                    onClick={() => {
-                      pendingFocus.current = "delete-input";
-                      setShowDeleteRepoConfirm(true);
-                      setDeleteRepoConfirmText("");
-                      setDeleteRepoErrorMsg(null);
-                    }}
-                    className={`${BTN} text-sm ${BTN_DANGER}`}
-                  >
-                    Delete repository…
-                  </button>
-                </>
-              ) : (
-                <div>
-                  {/* One message, in the danger zone's own red frame. (There used to be
-                      a red error Alert saying "can't be undone" and then the
-                      instruction: the same warning twice, in the failure colour.
-                      Alert error is now only for an actual failure, below.) */}
-                  <p id={deleteConfirmHintId} className="text-sm text-muted mb-3">
-                    This permanently deletes the repository and can’t be undone. Type <span className="font-mono break-all text-slate-900 dark:text-slate-100">{selectedRepoFullId}</span> to confirm.
-                  </p>
-                  <input
-                    type="text"
-                    ref={deleteRepoInputRef}
-                    aria-label="Full repository name to confirm deletion"
-                    aria-describedby={deleteConfirmHintId}
-                    value={deleteRepoConfirmText}
-                    onChange={(e) => setDeleteRepoConfirmText(e.target.value)}
-                    placeholder={selectedRepoFullId}
-                    className={`${FIELD} border border-red-500 dark:border-red-400 font-mono placeholder:text-muted mb-3`}
-                    disabled={isDeletingRepo}
-                  />
-                  {deleteRepoErrorMsg && <Alert variant="error" className="mb-3">{deleteRepoErrorMsg}</Alert>}
-                  <div className="flex gap-2">
-                    <CancelButton
-                      onClick={() => {
-                        pendingFocus.current = "delete-trigger";
-                        setShowDeleteRepoConfirm(false);
-                        setDeleteRepoConfirmText("");
-                        setDeleteRepoErrorMsg(null);
-                      }}
-                      disabled={isDeletingRepo}
-                    />
-                    <button
-                      type="button"
-                      onClick={handleDeleteRepo}
-                      disabled={!canConfirmDeleteRepo}
-                      className={`${BTN} flex-1 text-sm ${
-                        isDeletingRepo ? "bg-red-700 text-white cursor-progress" : BTN_DANGER
-                      }`}
-                    >
-                      {isDeletingRepo ? (
-                        <><Loader2 className="w-4 h-4 animate-spin" /> Deleting…</>
-                      ) : (
-                        "Delete forever"
-                      )}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </section>
-          )}
+          <p id={deleteConfirmHintId}>This permanently deletes the repository and can’t be undone. Type <strong>{selectedRepoFullId}</strong> to confirm.</p>
+          <input type="text" ref={deleteRepoInputRef} aria-label="Full repository name to confirm deletion"
+            aria-describedby={deleteConfirmHintId} value={deleteRepoConfirmText} disabled={isDeletingRepo}
+            onChange={(e) => setDeleteRepoConfirmText(e.target.value)} placeholder={selectedRepoFullId} className="ws-field" />
+          {deleteRepoErrorMsg && errorAlert(deleteRepoErrorMsg)}
+          <div className="ws-actions">
+            <CancelButton onClick={() => {
+              pendingFocus.current = "delete-trigger";
+              setShowDeleteRepoConfirm(false);
+              setDeleteRepoConfirmText("");
+              setDeleteRepoErrorMsg(null);
+            }} disabled={isDeletingRepo} />
+            <button type="button" onClick={handleDeleteRepo} disabled={!canConfirmDeleteRepo} className="ws-button ws-danger-button">
+              {isDeletingRepo ? <><Loader2 size={16} className="animate-spin" /> Deleting…</> : "Delete forever"}
+            </button>
+          </div>
         </>
       )}
-    </>
+    </section>
   );
 
-  const activeView = view === "push" ? pushView : manageView;
   const logoutLabel = isLoggingOut ? "Disconnecting…" : logoutFailed ? "Retry disconnect" : "Disconnect";
-  const logoutAlert = logoutFailed && (
-    <Alert variant="error" className="mb-3">Couldn’t confirm sign-out. Try again.</Alert>
-  );
-
-  const logoutButton = (
-    <button
-      type="button"
-      onClick={logout}
-      disabled={isLoggingOut}
-      aria-label={isDesktop && !isLoggingOut && !logoutFailed ? "Disconnect GitHub account" : logoutLabel}
-      title={isDesktop ? logoutLabel : undefined}
-      className={`h-11 -mr-3 inline-flex items-center text-muted hover:text-slate-900 dark:hover:text-white transition-colors disabled:opacity-60 ${
-        isDesktop ? "w-11 justify-center hover:bg-tint-3 rounded-control shrink-0" : "px-3 gap-2 text-sm"
-      }`}
-    >
-      {isLoggingOut
-        ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />
-        : <LogOut aria-hidden="true" className="w-4 h-4" />}
-      {!isDesktop && logoutLabel}
-    </button>
-  );
-
-  if (isDesktop) {
-    return (
-      <div className={`flex w-full max-w-app min-h-140 overflow-hidden transition-colors duration-200 ${CARD_EDGE}`}>
-        {/* Sidebar: navigation between the two views, plus the account */}
-        <aside className="w-52 shrink-0 bg-tint-1 border-r border-edge-subtle p-4 flex flex-col transition-colors">
-          <nav aria-label="Dashboard" className="flex flex-col gap-1">
-            {VIEWS.map(({ id, label, icon }) => (
-              <SidebarItem key={id} active={view === id} icon={icon} onClick={() => setView(id)}>
-                {label}
-              </SidebarItem>
-            ))}
-          </nav>
-
-          <div className="flex-1" />
-
-          <div className="mt-2 pt-3 border-t border-edge-subtle">
-            {logoutAlert}
-            <div className="flex items-center gap-3 px-1">
-              {userChip}
-              {logoutButton}
-            </div>
-          </div>
-        </aside>
-
-        {/* Main panel */}
-        <div className="flex-1 min-w-0 flex flex-col">
-          <div className="p-8">
-            <h1 className={`${T.h1} text-ink dark:text-white mb-6`}>{viewTitle}</h1>
-            {activeView}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // ===========================================================================
-  // MOBILE / TABLET: one column, segmented view switch, account row at the end
-  // ===========================================================================
   return (
-    <div className={`w-full max-w-app-sm sm:max-w-content overflow-hidden transition-colors duration-200 ${CARD_EDGE}`}>
-      <div className="p-6 bg-surface">
-        {/* The switch below already names the active view, so the h1 is
-            for screen readers only: no banner repeating it. */}
-        <h1 className="sr-only">{viewTitle}</h1>
-        <div role="group" aria-label="Section" className="grid grid-cols-2 gap-1 p-1 rounded-control bg-tint-2 mb-6">
-          {VIEWS.map(({ id: v, label }) => (
-            <button
-              key={v}
-              type="button"
-              aria-pressed={view === v}
-              onClick={() => setView(v)}
-              className={`h-11 rounded-control text-sm font-medium transition-colors ${
-                view === v
-                  ? "bg-lift text-ink dark:text-white elevation-control underline decoration-2 underline-offset-4 decoration-primary"
-                  : "text-muted hover:text-slate-900 dark:hover:text-white"
-              }`}
-            >
-              {label}
+    <div className="workspace">
+      <div className="ws-bar">
+        <nav aria-label="Dashboard" className="ws-modes">
+          {VIEWS.map(({ id, label, icon: Icon }) => (
+            <button key={id} type="button" onClick={() => setView(id)} aria-current={id === view ? "page" : undefined}>
+              <Icon size={17} aria-hidden="true" />{label}
             </button>
           ))}
-        </div>
-
-        {activeView}
-
-        <div className="mt-8 pt-4 border-t border-edge-subtle">
-          {logoutAlert}
-          <div className="flex items-center gap-3">
-            {userChip}
-            {logoutButton}
+        </nav>
+        <div className="ws-account">
+          <div className="ws-avatar" aria-hidden="true">
+            {user?.avatar_url ? <img src={avatarSrc(user.avatar_url)} alt="" width={AVATAR_PX} height={AVATAR_PX} decoding="async" /> : user?.login?.charAt(0)}
           </div>
+          <span className="ws-login" title={user?.login}>{user?.login}</span>
+          <button type="button" onClick={logout} disabled={isLoggingOut} className="ws-disconnect"
+            aria-label={isDesktop && !isLoggingOut && !logoutFailed ? "Disconnect GitHub account" : logoutLabel}>
+            {isLoggingOut ? <Loader2 size={16} className="animate-spin" /> : <LogOut size={16} />}
+            {logoutLabel}
+          </button>
+        </div>
+      </div>
+      {logoutFailed && <Alert variant="error" className="mt-3">Couldn’t confirm sign-out. Try again.</Alert>}
+      <div className="ws-heading">
+        <h1>{viewTitle}</h1>
+        <p>{view === "push"
+          ? "Send project files to the default branch of a GitHub repository."
+          : "Browse your repository and review the paths you want to remove."}</p>
+      </div>
+      <div className="ws-grid">
+        <div className="ws-working-area">
+          {destination}
+          {view === "push" ? staging : fileBrowser}
+        </div>
+        <div className="ws-review-column">
+          {view === "push" ? commitReview : <>{deleteReview}{dangerZone}</>}
         </div>
       </div>
     </div>

@@ -6,7 +6,7 @@ import { buildTree, flattenTree, isPathCovered, toggleSelection, visibleRange } 
 import type { TreeNode } from "../lib/fileTree";
 
 const ROW_HEIGHT = 44;
-// Matches `max-h-96` on the scroll box, used until the real height is measured.
+// Used until the scroll box’s actual height is measured.
 const DEFAULT_VIEWPORT = 384;
 // Rows rendered above and below the visible ones, so fast scrolling stays filled.
 const OVERSCAN = 8;
@@ -43,7 +43,7 @@ const Row = memo(function Row({
       role="listitem"
       aria-posinset={position}
       aria-setsize={setSize}
-      className="repo-file-row relative flex items-center text-sm"
+      className={`repo-file-row ws-tree-row${covered ? " is-marked" : ""}`}
       style={{ "--file-indent": `min(${depth}rem, 22%)`, paddingInlineStart: "var(--file-indent)", height: ROW_HEIGHT } as CSSProperties}
     >
       {node.type === "tree" ? (
@@ -52,17 +52,15 @@ const Row = memo(function Row({
           onClick={() => onToggleCollapse(node.path)}
           aria-label={collapsed ? `Expand ${node.name} folder` : `Collapse ${node.name} folder`}
           aria-expanded={!collapsed}
-          className="h-full min-w-[44px] w-11 inline-flex items-center justify-center rounded-control text-muted hover:text-slate-700 dark:hover:text-slate-200 hover:bg-tint-2 shrink-0"
+          className="ws-tree-toggle"
         >
           {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
         </button>
       ) : (
-        <span className="min-w-[44px] w-11 shrink-0" />
+        <span className="ws-tree-spacer" aria-hidden="true" />
       )}
       <label
-        className={`flex flex-1 items-center gap-3 h-full min-w-0 ${
-          checkboxDisabled ? "cursor-not-allowed" : "cursor-pointer"
-        }`}
+        className="ws-tree-label"
       >
         <input
           type="checkbox"
@@ -70,16 +68,16 @@ const Row = memo(function Row({
           checked={covered}
           disabled={checkboxDisabled}
           onChange={() => onToggle(node.path)}
-          className="w-4 h-4 shrink-0 cursor-pointer disabled:cursor-not-allowed accent-primary"
+          className="ws-tree-check"
         />
         {node.type === "tree" ? (
           collapsed
-            ? <Folder className="w-4 h-4 text-muted shrink-0" />
-            : <FolderOpen className="w-4 h-4 text-muted shrink-0" />
+            ? <Folder size={16} aria-hidden="true" />
+            : <FolderOpen size={16} aria-hidden="true" />
         ) : (
-          <FileIcon className="w-4 h-4 text-muted shrink-0" />
+          <FileIcon size={16} aria-hidden="true" />
         )}
-        <span title={node.path} className={`truncate font-mono ${covered ? "text-red-700 dark:text-red-400 line-through" : "text-slate-700 dark:text-slate-300"}`}>
+        <span title={node.path} className={`ws-tree-name${covered ? " line-through" : ""}`}>
           {node.name}
         </span>
       </label>
@@ -148,7 +146,7 @@ export default function RepoFileTree({
     <div
       ref={scrollRef}
       onScroll={onScroll}
-      className="max-h-96 overflow-y-auto custom-scrollbar p-1 mb-3"
+      className="ws-tree-scroll custom-scrollbar"
     >
       <div role="list" aria-label="Repository files" style={{ height: rows.length * ROW_HEIGHT, position: "relative" }}>
         <div style={{ transform: `translateY(${start * ROW_HEIGHT}px)` }}>

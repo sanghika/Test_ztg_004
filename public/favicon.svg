@@ -1,1 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="24 25 464 464" width="64" height="64"><title>ZiptoGit</title><style>.i{fill:#0f1116}.a{stroke:#005bfc}.h{fill:#005bfc;stroke:#005bfc}@media (prefers-color-scheme:dark){.i{fill:#eef1f6}.a{stroke:#4d8dff}.h{fill:#4d8dff;stroke:#4d8dff}}</style><path class="i" fill-rule="evenodd" d="M60 140H200L277 217V424A28 28 0 0 1 249 452H60A28 28 0 0 1 32 424V168A28 28 0 0 1 60 140ZM204 172L250 218H230A26 26 0 0 1 204 192ZM122 140H138V300H122ZM100 166h22v16h-22ZM138 200h22v16h-22ZM100 234h22v16h-22ZM138 268h22v16h-22ZM130 306A30 30 0 0 1 160 336V386A30 30 0 0 1 100 386V336A30 30 0 0 1 130 306ZM130 316A20 20 0 0 0 110 336V386A20 20 0 0 0 150 386V336A20 20 0 0 0 130 316ZM120 342h20v30h-20Z"/><path class="i" fill-rule="evenodd" d="M300 232H350Q358 232 363 238L378 262H452A28 28 0 0 1 480 290V424A28 28 0 0 1 452 452H312A28 28 0 0 1 284 424V248A16 16 0 0 1 300 232ZM382 296A76 76 0 1 0 382 448A76 76 0 1 0 382 296Z"/><path class="i" d="M346 352L348 322L372 340Q382 337 392 340L416 322L418 352Q422 372 412 388Q414 400 414 438H350Q350 400 352 388Q342 372 346 352Z"/><path class="a" fill="none" stroke-width="38" d="M162 130C228 52 372 60 404 176"/><path class="h" stroke-width="8" stroke-linejoin="round" d="M338 190L455 146L440 250Z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>ZiptoGit</title>
+  <g stroke="#22221f" stroke-width="3.4" stroke-linejoin="round">
+    <path fill="#fffaf0" d="m32 3 27 14v30L32 61 5 47V17Z"/>
+    <path fill="#eee9db" d="m32 31 27-14v30L32 61Z"/>
+    <path fill="none" d="m5 17 27 14v30"/>
+  </g>
+  <path fill="#e7421a" d="m18 10 8-4 27 14v12l-8 4V24Z"/>
+  <path fill="none" stroke="#22221f" stroke-width="3.4" stroke-linejoin="round" d="m32 3 27 14v30L32 61 5 47V17Z"/>
+</svg>
