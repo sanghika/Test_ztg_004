@@ -34,6 +34,7 @@ export const pageContentSecurityPolicy = (html: string): string => {
     "img-src 'self' data: https://avatars.githubusercontent.com" + googleTag + googleAnalytics,
     "connect-src 'self' https://avatars.githubusercontent.com" + googleTag + googleAnalytics,
     "font-src 'self'",
+    "media-src 'self'",
     "worker-src 'self'",
     "base-uri 'none'",
     "form-action 'self'",

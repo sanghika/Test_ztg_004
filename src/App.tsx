@@ -435,9 +435,39 @@ function HowItWorksPage() {
   );
 }
 
+const TUTORIAL_VIDEOS = {
+  phone: "upload-to-github-from-mobile",
+  bulk: "delete-github-files-in-bulk",
+} as const;
+
+function TutorialVideo({ slug }: { slug: (typeof TUTORIAL_VIDEOS)[keyof typeof TUTORIAL_VIDEOS] }) {
+  const path = `/tutorials/${slug}`;
+  return (
+    <section id="video-tutorial" aria-labelledby="video-tutorial-heading">
+      <h2 id="video-tutorial-heading">Video walkthrough</h2>
+      <video
+        className="tutorial-video"
+        aria-labelledby="video-tutorial-heading"
+        controls
+        playsInline
+        preload="none"
+        poster={`${path}.webp`}
+        width={432}
+        height={768}
+      >
+        <source src={`${path}.mp4`} type="video/mp4" />
+        <track kind="captions" src={`${path}.vtt`} srcLang="en" label="English" />
+      </video>
+      <p><a href={`${path}.mp4`} download>Download video (MP4)</a></p>
+    </section>
+  );
+}
+
 function WorkflowGuide({ name }: { name: keyof typeof guides }) {
   const guide = guides[name];
   const sections: SectionLink[] = [["instructions", "Steps"]];
+  const video = name === "phone" || name === "bulk" ? TUTORIAL_VIDEOS[name] : undefined;
+  if (video) sections.push(["video-tutorial", "Video walkthrough"]);
   if (name === "zip") sections.push(["file-paths", "Check where your files landed"]);
   if (name === "bulk") sections.push(["folders", "Remove files across folders"], ["delete-repository", "Delete an entire repository"]);
   sections.push(["common-questions", "Common questions"], ["next-steps", "Next steps"]);
@@ -448,6 +478,7 @@ function WorkflowGuide({ name }: { name: keyof typeof guides }) {
         <h2>Steps</h2>
         <Steps steps={guide.steps} />
       </section>
+      {video && <TutorialVideo slug={video} />}
       {name === "zip" && <section id="file-paths">
         <h2>Check where your files landed</h2>
         <p>A ZIP containing <code>demo/index.html</code> and <code>demo/styles/site.css</code> produces <code>index.html</code> at the repository root and <code>styles/site.css</code> in the styles folder. Inspect those paths in the commit diff.</p>

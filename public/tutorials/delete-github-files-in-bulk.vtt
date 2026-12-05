@@ -1,0 +1,25 @@
+WEBVTT
+
+00:00:00.180 --> 00:00:02.850
+Want to delete several GitHub files at once?
+
+00:00:02.850 --> 00:00:06.720
+Connect GitHub on ZiptoGit.in,
+then tap Manage Files.
+
+00:00:07.180 --> 00:00:11.000
+Pick your repository and tick the files
+or folders you want to remove.
+
+00:00:11.000 --> 00:00:13.750
+Selecting a folder also selects its contents.
+
+00:00:15.180 --> 00:00:18.200
+Review the selected paths before tapping delete.
+
+00:00:18.200 --> 00:00:21.150
+In this demo, the button says Delete 2 selected.
+
+00:00:24.180 --> 00:00:28.400
+Open your repository on GitHub and
+check the new commit on the default branch.
